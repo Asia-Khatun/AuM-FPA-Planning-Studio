@@ -32,7 +32,7 @@ No API key, ChatGPT sign-in, paid domain, npm install or build step is required.
 | `dist/style.css` | Responsive visual design |
 | `dist/app.js` | Input handling, scenarios, charts, tables, CSV export and browser storage |
 | `dist/model.js` | AuM revenue model, five budget methods, sample data, workforce calculations and forecasts |
-| `tests/model.test.js` | Thirty-seven finance-model tests |
+| `tests/model.test.js` | Forty-six finance-model tests |
 | `package.json` | Optional npm commands; no third-party packages are required |
 | `.openai/hosting.json` | Optional static hosting configuration, without an account-specific Site binding |
 | `SOURCE_MANIFEST.json` | Version and checksums of the originally published app files (they no longer match) |
@@ -95,7 +95,16 @@ Headcount × workload percentage yields FTE. Hires cost only their active months
 - Costs: (budget + the department's average monthly variance so far) × (1 + optional department adjustment), never below zero.
 - Revenue: actual AuM at the cutoff rolled forward with planned market performance, net new money and fee rates, plus performance fees in December. One optional percentage adjusts all open months.
 
-Variances always display actual/forecast minus budget, with cost favourability reversed.
+PC and NPC each carry their own average monthly variance; together they always equal the department forecast.
+
+Variances always display actual/forecast minus budget and are labelled Favourable, Unfavourable or On budget. Above budget is favourable for revenue and profit; below budget is favourable for costs.
+
+**Key ratios** (budget, actual YTD, forecast):
+
+- Cost-income ratio = operating costs / revenue. Operating margin = operating profit / revenue.
+- Cost per EUR m of AuM = operating costs / average AuM in EUR millions. Year-to-date costs are annualised (× 12 / closed months). It is also shown in basis points of AuM (EUR 100 per EUR m = 1 bp).
+
+**Profit gap sentence**: forecast minus budget profit, split into a revenue and a cost effect. It names the largest revenue driver (AuM, fee rates, performance fees or manual adjustment) and the department and cost type with the largest cost variance. "Mainly" means at least half of the cost effect; otherwise it says "led by".
 
 Revenue is planned at company level and not split by department. The six cost categories do not overlap. This management P&L omits tax, financing, depreciation and working capital. The project-cost seasonal profile sums to 100%.
 

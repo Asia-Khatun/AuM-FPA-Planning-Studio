@@ -9,3 +9,7 @@
 
 /* Cost structure tables: subtotals and sub-team rows. */
 .cost-summary{margin-bottom:18px}.group-row{font-weight:600}.sub-row td{color:#7f8a78;padding-top:9px;padding-bottom:9px}.sub-row td:first-child{padding-left:32px;font-weight:400;color:#7f8a78}
+
+/* Budget vs actual & forecast: labelled variances and key ratios. */
+.flag{display:block;font-size:9px;font-weight:500}.kpi-alt{font-size:12px;letter-spacing:0;color:var(--muted)}.ratio-grid{grid-template-columns:repeat(3,1fr)}.ratio-note{margin:10px 0 18px}.ratio-table{font-size:10px}.ratio-table th,.ratio-table td{padding:6px 0 6px 6px;background:none}.ratio-table th{border-top:0}.ratio-table th:first-child,.ratio-table td:first-child{padding-left:0}.performance-table th,.performance-table td{padding-left:10px;padding-right:10px}.performance-table th:first-child,.performance-table td:first-child{padding-left:21px}.performance-table .sub-row td:first-child{padding-left:32px}
+@media(max-width:1120px){.ratio-grid{grid-template-columns:1fr}}

@@ -12,6 +12,7 @@ export const COLORS={personnel:'#175e59',external:'#5a9a90',vendor:'#7b87b8',it:
 export const PC_CATS=['personnel'];
 export const PC_PARTS={salary:'Base salary',payRise:'Pay rise',onCost:'Employer on-cost'};
 export const NPC_CATS=CATS.filter(k=>!PC_CATS.includes(k));
+export const COST_TYPES={pc:{name:'PC',cats:PC_CATS},npc:{name:'NPC',cats:NPC_CATS}};
 // Run = keeping the business operating. Change = altering how it operates. Each team's cost category carries exactly one tag.
 export const TAGS={run:'Run',change:'Change'};
 export const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -97,7 +98,7 @@ export function revenueForecast(s){
   const at=k=>sum(segments.map(g=>g.months[i][k]));
   return {opening:at('opening'),flow:at('flow'),market:at('market'),closing:at('closing'),average:at('average'),revenue:i<n?ACTUAL.revenue[i]:(at('fee')+(i===PERFORMANCE_FEE_MONTH?s.performanceFees:0))*(1+s.forecastRevenue/100)};
  });
- return {segments,months,cutoffAum:n?months[n-1].closing:months[0].opening,closing:months[11].closing,revenue:sum(months.map(m=>m.revenue))};
+ return {segments,months,cutoffAum:n?months[n-1].closing:months[0].opening,closing:months[11].closing,average:sum(months.map(m=>m.average))/12,revenue:sum(months.map(m=>m.revenue))};
 }
 // Splits personnel cost into its parts. Working back from the total keeps the parts equal to it under every method.
 function splitPersonnel(cost,rise,load){
@@ -150,11 +151,12 @@ export function teamPlan(s,d,method=s.method){
 }
 // Cost per FTE divides by average internal FTE only, so it matches the months the costs cover. No FTE gives null, not zero.
 const perFte=p=>({costPerFte:p.avgFte?p.cost/p.avgFte:null,pcPerFte:p.avgFte?p.pc/p.avgFte:null});
+const TYPE_KEYS=['budget','ytdBudget','ytdActual','forecast'];
 // Adds team plans together, for a department or the whole company.
 function rollUp(teams){
  const total=k=>sum(teams.map(t=>t[k])),months=k=>Array.from({length:12},(_,i)=>sum(teams.map(t=>t[k][i])));
  const p=Object.fromEntries(['cost','pc','npc','run','change','avgFte','endFte','externalFte','ytdBudget','ytdActual','runRate','carried','adjustment','forecast'].map(k=>[k,total(k)]));
- return {...p,...perFte(p),endHeads:teams.some(t=>t.endHeads===null)?null:total('endHeads'),categories:Object.fromEntries(CATS.map(k=>[k,sum(teams.map(t=>t.categories[k]))])),pcParts:Object.fromEntries(Object.keys(PC_PARTS).map(k=>[k,sum(teams.map(t=>t.pcParts[k]))])),budgetMonths:months('budgetMonths'),actualMonths:months('actualMonths'),forecastMonths:months('forecastMonths')};
+ return {...p,...perFte(p),endHeads:teams.some(t=>t.endHeads===null)?null:total('endHeads'),categories:Object.fromEntries(CATS.map(k=>[k,sum(teams.map(t=>t.categories[k]))])),pcParts:Object.fromEntries(Object.keys(PC_PARTS).map(k=>[k,sum(teams.map(t=>t.pcParts[k]))])),byType:Object.fromEntries(Object.keys(COST_TYPES).map(c=>[c,Object.fromEntries(TYPE_KEYS.map(k=>[k,sum(teams.map(t=>t.byType[c][k]))]))])),budgetMonths:months('budgetMonths'),actualMonths:months('actualMonths'),forecastMonths:months('forecastMonths')};
 }
 export function actuals(){
  // Actual payroll also gets a 3% pay rise in April and runs about 1% above plan all year.
@@ -179,12 +181,23 @@ function runRateForecast(budgetMonths,actualMonths,n,adjust){
  const forecastMonths=[...actualMonths.slice(0,n),...open];
  return {ytdBudget,ytdActual,runRate,carried:sum(trend)-sum(budgetMonths.slice(n)),adjustment:sum(open)-sum(trend),forecastMonths,forecast:sum(forecastMonths)};
 }
+// Splits one team's budget, actuals and forecast into PC and NPC. Each type carries its own average monthly variance. The open
+// months are then scaled to the team forecast, so PC + NPC always equals it, even where the zero floor applies.
+function splitByType(budget,actual,n,forecastMonths){
+ const types=Object.entries(COST_TYPES).map(([id,{cats}])=>{
+  const months=source=>MONTHS.map((_,i)=>sum(cats.map(k=>source[k][i]))),b=months(budget),ytdBudget=sum(b.slice(0,n)),ytdActual=sum(months(actual).slice(0,n)),runRate=n?(ytdActual-ytdBudget)/n:0;
+  return {id,budget:sum(b),ytdBudget,ytdActual,trend:b.map(v=>Math.max(0,v+runRate))};
+ });
+ const open=forecastMonths.map((v,i)=>{const total=sum(types.map(t=>t.trend[i]));return i>=n&&total?v/total:0;});
+ return Object.fromEntries(types.map(({id,trend,...t})=>[id,{...t,forecast:t.ytdActual+sum(trend.map((v,i)=>v*open[i]))}]));
+}
 export function calculate(s,method=s.method){
  const n=s.cutoff,teams=s.teams.map(d=>{
   const p=teamPlan(s,d,method),a=ACTUAL.teams.find(x=>x.id===d.id);
   const budgetMonths=Array.from({length:12},(_,i)=>sum(CATS.map(k=>p.monthly[k][i])));
   const actualMonths=Array.from({length:12},(_,i)=>sum(CATS.map(k=>a.monthly[k][i])));
-  return {...p,...perFte(p),budgetMonths,actualMonths,...runRateForecast(budgetMonths,actualMonths,n,s.forecastAdjust[p.dept])};
+  const forecast=runRateForecast(budgetMonths,actualMonths,n,s.forecastAdjust[p.dept]);
+  return {...p,...perFte(p),budgetMonths,actualMonths,...forecast,byType:splitByType(p.monthly,a.monthly,n,forecast.forecastMonths)};
  });
  const departments=DEPTS.map(b=>{const own=teams.filter(t=>t.dept===b.id);return {id:b.id,name:b.name,...rollUp(own),teams:own};}),total=rollUp(teams);
  const aum=revenuePlan(s),aumForecast=revenueForecast(s),revenue=aum.revenue,cost=total.cost;
@@ -192,6 +205,63 @@ export function calculate(s,method=s.method){
  const ytdRevenue=sum(monthly.slice(0,n).map(x=>x.actualRevenue)),ytdBudgetRevenue=sum(monthly.slice(0,n).map(x=>x.budgetRevenue)),ytdCost=total.ytdActual,ytdBudgetCost=total.ytdBudget;
  const forecastRevenue=sum(monthly.map(x=>x.forecastRevenue)),forecastCost=sum(monthly.map(x=>x.forecastCost));
  return {method,departments,teams,total,monthly,aum,aumForecast,revenue,cost,profit:revenue-cost,margin:pct(revenue-cost,revenue),avgFte:total.avgFte,endFte:total.endFte,endHeads:total.endHeads,externalFte:total.externalFte,ytdRevenue,ytdBudgetRevenue,ytdCost,ytdBudgetCost,ytdProfit:ytdRevenue-ytdCost,forecastRevenue,forecastCost,forecastProfit:forecastRevenue-forecastCost,forecastMargin:pct(forecastRevenue-forecastCost,forecastRevenue)};
+}
+// Above budget is good for revenue, profit and AuM, and bad for costs. Differences below the tolerance count as on budget.
+export function favourability(value,budget,cost=false,tolerance=.5){
+ const d=value-budget;
+ return Math.abs(d)<tolerance?'neutral':(cost?d<0:d>0)?'favourable':'unfavourable';
+}
+// Explains the revenue gap (forecast - budget) in EUR. The four parts add up to the gap.
+function revenueDrivers(s,r){
+ const plan=r.aum.segments,f=r.aumForecast.segments,allClosed=s.cutoff===12;
+ const aum=sum(f.map((g,i)=>(g.average-plan[i].average)*plan[i].feeBps/10000));
+ const feeRate=sum(f.map((g,i)=>g.fees-g.average*plan[i].feeBps/10000));
+ const performanceFees=(allClosed?ACTUAL.revenue[PERFORMANCE_FEE_MONTH]-sum(ACTUAL.segments.map(g=>g.months[PERFORMANCE_FEE_MONTH].fee)):s.performanceFees)-s.performanceFees;
+ return {aum,feeRate,performanceFees,adjustment:r.forecastRevenue-r.revenue-aum-feeRate-performanceFees};
+}
+const words=v=>{const a=Math.abs(v);return 'EUR '+(a>=999500?(a/1e6).toFixed(2)+'m':(a/1000).toFixed(0)+'k');};
+const SMALL_GAP=500;
+// One sentence on the forecast profit gap: revenue and cost effects, each with its largest driver.
+function explainGap(s,r,drivers,costDrivers){
+ const revenue=r.forecastRevenue-r.revenue,cost=r.forecastCost-r.cost,gap=revenue-cost,parts=[];
+ if(Math.abs(revenue)>=SMALL_GAP){
+  const up=revenue>0,[top]=Object.entries(drivers).sort((a,b)=>up?b[1]-a[1]:a[1]-b[1])[0],aumUp=r.aumForecast.average>r.aum.average;
+  const why={aum:aumUp===up?(up?'as AuM runs ahead of plan':'as AuM trails plan'):'as AuM shifts towards '+(up?'higher':'lower')+'-fee segments',feeRate:'mainly '+(up?'higher':'lower')+' fee rates',performanceFees:'mainly '+(up?'higher':'lower')+' performance fees',adjustment:'mainly the manual revenue adjustment'}[top];
+  parts.push({effect:revenue,text:words(revenue)+' from '+(up?'higher':'lower')+' revenue'+(why.startsWith('as ')?' ':', ')+why});
+ }
+ if(Math.abs(cost)>=SMALL_GAP){
+  const top=[...costDrivers].sort((a,b)=>cost>0?b.value-a.value:a.value-b.value)[0];
+  // "Mainly" only when one driver explains at least half of the gap.
+  parts.push({effect:-cost,text:words(cost)+' from '+(cost>0?'cost overspend':'lower costs')+', '+(top.value/cost>=.5?'mainly ':'led by ')+top.name+' ('+words(top.value)+')'});
+ }
+ const subject=s.cutoff===12?'Full-year profit':'Forecast profit';
+ if(Math.abs(gap)<SMALL_GAP)return subject+' is in line with budget'+(parts.length===2?': '+parts[0].text+', offset by '+parts[1].text:'')+'.';
+ // Effects in the direction of the gap come first, then by size.
+ parts.sort((a,b)=>Math.sign(gap)*(Math.sign(b.effect)-Math.sign(a.effect))||Math.abs(b.effect)-Math.abs(a.effect));
+ const offset=parts.length===2&&parts[0].effect*parts[1].effect<0;
+ return subject+' is '+words(gap)+(gap>0?' above':' below')+' budget: '+parts.map(p=>p.text).join(offset?', partly offset by ':', ')+'.';
+}
+// EUR per EUR m of AuM as basis points of AuM: EUR 100 per EUR m = 1 bp.
+export const perMillionToBps=v=>v===null?null:v/100;
+// Everything the Budget vs actual & forecast tab shows. `cost` marks lines where lower is better.
+export function performanceReport(s,r=calculate(s)){
+ const n=s.cutoff,types=d=>Object.entries(COST_TYPES).map(([id,t])=>({id,name:t.name,cost:true,...d.byType[id]}));
+ const line=(id,name,cost,budget,ytdBudget,ytdActual,forecast)=>({id,name,cost,budget,ytdBudget,ytdActual,forecast});
+ const costLine=(id,name,d)=>line(id,name,true,d.cost,d.ytdBudget,d.ytdActual,d.forecast);
+ const revenue=line('revenue','Revenue',false,r.revenue,r.ytdBudgetRevenue,r.ytdRevenue,r.forecastRevenue),costs=costLine('costs','Operating costs',r.total);
+ const profit=line('profit','Operating profit',false,r.profit,r.ytdBudgetRevenue-r.ytdBudgetCost,r.ytdProfit,r.forecastProfit);
+ const departments=r.departments.map(d=>({...costLine(d.id,d.name,d),types:types(d)}));
+ // Average AuM over the months covered. Costs for part of a year are annualised, so all columns read as EUR per year.
+ const averageAum=(plan,months)=>months?sum(plan.months.slice(0,months).map(m=>m.average))/months:0;
+ const columns={budget:[r.aum,12],ytdBudget:[r.aum,n],ytdActual:[r.aumForecast,n],forecast:[r.aumForecast,12]};
+ const kpi=(id,name,unit,cost,value)=>({id,name,unit,cost,...Object.fromEntries(Object.entries(columns).map(([k,[plan,months]])=>[k,months?value(k,averageAum(plan,months),months):null]))});
+ const kpis=[
+  kpi('costIncome','Cost-income ratio','%',true,k=>pct(costs[k],revenue[k])),
+  kpi('costPerAum','Cost per EUR m of AuM','EUR',true,(k,aum,months)=>aum?costs[k]*12/months/(aum/1e6):null),
+  kpi('margin','Operating margin','%',false,k=>pct(profit[k],revenue[k]))
+ ];
+ const drivers=revenueDrivers(s,r),costDrivers=departments.flatMap(d=>d.types.map(t=>({id:d.id+'.'+t.id,name:t.name+' in '+d.name,value:t.forecast-t.budget})));
+ return {lines:[revenue,...types(r.total),costs,profit],departments,costs,kpis,revenueDrivers:drivers,costDrivers,profitGap:profit.forecast-profit.budget,headline:explainGap(s,r,drivers,costDrivers)};
 }
 export function validate(s){
  const errors=[];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {METHODS,CATS,PC_CATS,NPC_CATS,DEPTS,TEAMS,defaults,calculate,teamPlan,ACTUAL,prior,priorTeam,sum,validate,revenuePlan,revenueForecast,SEGMENTS,ASSETS,PROJECT_PHASE} from '../dist/model.js';
+import {METHODS,CATS,PC_CATS,NPC_CATS,DEPTS,TEAMS,defaults,calculate,teamPlan,ACTUAL,prior,priorTeam,sum,validate,revenuePlan,revenueForecast,SEGMENTS,ASSETS,PROJECT_PHASE,performanceReport,perMillionToBps,favourability} from '../dist/model.js';
 const near=(a,b,msg='')=>assert.ok(Math.abs(a-b)<.00001,`${msg}: ${a} ≠ ${b}`);
 test('project seasonal profile sums to one',()=>{near(sum(PROJECT_PHASE),1);});
 test('base revenue plan: EUR 2.4bn opening AuM, eight segments, about EUR 9.6m revenue',()=>{
@@ -150,4 +150,54 @@ test('sample actual payroll also rises 3% in April, so its variance to budget is
  const r=calculate(defaults());
  for(const [k,t] of ACTUAL.teams.entries()){const pay=t.monthly.personnel;near(pay[2],pay[0]);near(pay[3]/pay[2],1.03);near(pay[11],pay[3]);
   pay.forEach((v,i)=>near(v/r.teams[k].monthly.personnel[i],1.04/1.03));}
+});
+test('PC and NPC forecasts add up to each team, department and company for every method and cutoff',()=>{
+ for(const {id} of METHODS)for(let n=0;n<=12;n++){const s=defaults();s.cutoff=n;s.forecastAdjust.sales=7;s.teams[0].project=5e6;const r=calculate(s,id);
+  for(const d of [...r.teams,...r.departments,r.total]){const {pc,npc}=d.byType;near(pc.budget,d.pc);near(npc.budget,d.npc);near(pc.budget+npc.budget,d.cost);
+   for(const k of ['ytdBudget','ytdActual','forecast'])near(pc[k]+npc[k],d[k],id+n+k);}}
+});
+test('PC forecast carries its own monthly variance forward, checked by hand',()=>{
+ const r=calculate(defaults()),pc=r.total.byType.pc;near(pc.forecast,pc.budget+(pc.ytdActual-pc.ytdBudget)*2);
+ near(pc.ytdActual,sum(ACTUAL.teams.map(t=>sum(t.monthly.personnel.slice(0,6)))));
+});
+test('favourable means above budget for revenue and profit, below budget for costs',()=>{
+ assert.equal(favourability(110,100),'favourable');assert.equal(favourability(90,100),'unfavourable');
+ assert.equal(favourability(110,100,true),'unfavourable');assert.equal(favourability(90,100,true),'favourable');
+ assert.equal(favourability(100.4,100),'neutral');assert.equal(favourability(-50,-100),'favourable');
+ const p=performanceReport(defaults());assert.deepEqual(p.lines.map(x=>[x.id,x.cost]),[['revenue',false],['pc',true],['npc',true],['costs',true],['profit',false]]);assert.ok(p.departments.every(d=>d.cost===true));
+});
+test('performance report lines reconcile to the company result',()=>{
+ for(const n of [0,6,12]){const s=defaults();s.cutoff=n;const r=calculate(s),p=performanceReport(s,r),[rev,pc,npc,costs,profit]=p.lines;
+  for(const k of ['budget','ytdBudget','ytdActual','forecast']){near(pc[k]+npc[k],costs[k]);near(rev[k]-costs[k],profit[k]);near(sum(p.departments.map(d=>d[k])),costs[k]);}
+  near(rev.forecast,r.forecastRevenue);near(profit.forecast,r.forecastProfit);near(profit.ytdActual,r.ytdProfit);}
+});
+test('key ratios: cost-income, cost per EUR m of AuM (YTD annualised) and margin',()=>{
+ const s=defaults(),r=calculate(s),[ci,aum,margin]=performanceReport(s,r).kpis;
+ near(ci.budget,r.cost/r.revenue*100);near(ci.ytdActual,r.ytdCost/r.ytdRevenue*100);near(ci.forecast,r.forecastCost/r.forecastRevenue*100);
+ for(const k of ['budget','ytdBudget','ytdActual','forecast'])near(ci[k]+margin[k],100);
+ near(aum.budget,r.cost/(r.aum.average/1e6));near(aum.forecast,r.forecastCost/(sum(r.aumForecast.months.map(m=>m.average))/12/1e6));
+ near(aum.ytdActual,r.ytdCost*2/(sum(ACTUAL.segments.map(g=>sum(g.months.slice(0,6).map(m=>m.average))))/6/1e6));
+ s.cutoff=0;for(const k of performanceReport(s).kpis){assert.equal(k.ytdActual,null);assert.equal(k.ytdBudget,null);near(k.forecast,k.budget);}
+ s.performanceFees=0;s.segments.forEach(g=>{g.aumM=0;g.flowM=0;});for(const k of performanceReport(s).kpis)assert.equal(k.budget,null);
+});
+test('cost per EUR m of AuM converts to basis points of average AuM',()=>{
+ near(perMillionToBps(2650),26.5);assert.equal(perMillionToBps(null),null);
+ const r=calculate(defaults()),k=performanceReport(defaults(),r).kpis[1];near(perMillionToBps(k.budget),r.cost/r.aum.average*10000);
+});
+test('profit gap: revenue drivers and cost drivers add up to it',()=>{
+ for(const n of [0,6,12])for(const f of [()=>{},s=>{s.segments[0].feeBps+=5;s.forecastRevenue=-3;s.forecastAdjust.finance=10;}]){const s=defaults();s.cutoff=n;f(s);const r=calculate(s),p=performanceReport(s,r);
+  near(sum(Object.values(p.revenueDrivers)),r.forecastRevenue-r.revenue);near(sum(p.costDrivers.map(d=>d.value)),r.forecastCost-r.cost);near(p.profitGap,r.forecastProfit-r.profit);}
+ const s=defaults();s.cutoff=12;near(performanceReport(s).revenueDrivers.performanceFees,-90000);
+});
+test('headline explains the base plan gap and its largest drivers',()=>{
+ assert.equal(performanceReport(defaults()).headline,'Forecast profit is EUR 664k below budget: EUR 416k from lower revenue as AuM trails plan, EUR 248k from cost overspend, led by NPC in IT & Data (EUR 58k).');
+});
+test('headline follows the inputs: no gap, gains, offsets and other revenue drivers',()=>{
+ const say=f=>{const s=defaults();f(s);return performanceReport(s).headline;};
+ assert.equal(say(s=>s.cutoff=0),'Forecast profit is in line with budget.');
+ assert.match(say(s=>s.cutoff=12),/^Full-year profit is EUR 759k below budget/);
+ assert.match(say(s=>{s.cutoff=0;s.forecastRevenue=10;}),/^Forecast profit is EUR 960k above budget: EUR 960k from higher revenue, mainly the manual revenue adjustment\.$/);
+ assert.match(say(s=>{s.cutoff=0;s.forecastAdjust.sales=-10;}),/above budget: EUR 125k from lower costs, mainly PC in Sales & Distribution \(EUR 90k\)\.$/);
+ assert.match(say(s=>{for(const d of DEPTS)s.forecastAdjust[d.id]=-10;}),/below budget: EUR 416k from lower revenue as AuM trails plan, partly offset by EUR \d+k from lower costs/);
+ assert.match(say(s=>s.segments.forEach(g=>g.aumM*=.8)),/above budget: EUR [\d.]+m from higher revenue as AuM runs ahead of plan, partly offset by EUR 248k from cost overspend/);
 });

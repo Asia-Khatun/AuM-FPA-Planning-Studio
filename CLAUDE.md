@@ -10,7 +10,7 @@ Turn this generic FP&A budgeting app into a planning tool for a **fictional asse
 4. **Budget vs actual, and forecast**
 5. **Market scenarios**
 
-Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. The pay rise has an effective month, and the forecast uses a cost run rate per department and actual AuM. Scenarios (step 5) still use the original FP&A logic.
+Status: steps 1 to 4 are done. The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. The pay rise has an effective month, and the forecast uses a cost run rate per department and actual AuM. Scenarios (step 5) still use the original FP&A logic.
 
 ## Rules
 
@@ -20,7 +20,7 @@ Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Ma
 
 ## Run and test
 
-- Tests: `npm test` (runs `node --test tests/model.test.js`, 37 tests; needs Node 18+)
+- Tests: `npm test` (runs `node --test tests/model.test.js`, 46 tests; needs Node 18+)
 - App: `npm start`, or without Node: `py -m http.server 4173 --bind 127.0.0.1 --directory dist`, then open http://localhost:4173
 - It must be served over HTTP; opening `index.html` directly fails because of ES modules.
 - Plain HTML/CSS/JS with no dependencies and no build step. `dist/` **is** the source, so edit it directly.
@@ -71,14 +71,18 @@ Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Ma
 - The trend is in EUR per month, not %, so a very small YTD budget cannot blow up the forecast.
 - Bridge: forecast = actual YTD + remaining budget + `carried` + `adjustment`.
 - Revenue forecast (`revenueForecast()`): rolls forward from actual AuM per segment at the cutoff, using planned market performance, flows and fee rates; performance fees in December. `state.forecastRevenue` is an optional % for open months (default 0).
-- Variance = actual or forecast − budget. Higher costs are unfavourable.
+- Variance = actual or forecast − budget. Every variance is labelled Favourable, Unfavourable or On budget through `favourability()`: above budget is good for revenue, profit and AuM, bad for costs.
+- `performanceReport(state, r)` returns everything for the performance tab: `lines`, `departments` (each with PC/NPC), `kpis`, drivers and `headline`.
+- PC/NPC forecast (`splitByType()`, stored in `byType`): each type has its own trend, scaled so that PC + NPC equals the team forecast.
+- KPIs: cost-income ratio, cost per EUR m of average AuM (YTD costs annualised; also shown in bps through `perMillionToBps()`, EUR 100 = 1 bp) and operating margin. Compare YTD with budget YTD, because performance fees fall in December.
+- Headline: revenue gap split into AuM, fee rates, performance fees and manual adjustment; cost gap by department × PC/NPC. "Mainly" only if one driver explains at least half of the cost gap, otherwise "led by".
 - Actual revenue uses its own fixed monthly market returns and flows in `actuals()`.
 - Sample actual payroll also gets a 3% pay rise in April (decided by the user) and runs about 1% above budget in every month. This is set in `actuals()` and does not follow the user's pay rise inputs.
 - Revenue follows monthly AuM, with performance fees in December. Project costs are seasonal; most other costs are spread evenly.
 
 **Scenarios** today are three presets in `app.js` (`preset()`: base, growth, efficiency) plus up to 20 saved by the user. They change operating inputs; there are no market shocks yet. Growth also adds net new money of 5% of opening AuM.
 
-Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40bn, year-end AuM €2.56bn, net new money €72m, fee margin 37.6 bps, revenue €9.60m (management fees €9.30m + performance fees €0.30m), costs €6.56m (PC €4.33m, NPC €2.24m; Run €5.93m, Change €0.64m), 45 FTE, cost per FTE €146k, profit €3.04m (31.6%). Forecast: revenue €9.19m, costs €6.81m, profit €2.38m (25.9%), year-end AuM €2.44bn.
+Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40bn, year-end AuM €2.56bn, net new money €72m, fee margin 37.6 bps, revenue €9.60m (management fees €9.30m + performance fees €0.30m), costs €6.56m (PC €4.33m, NPC €2.24m; Run €5.93m, Change €0.64m), 45 FTE, cost per FTE €146k, profit €3.04m (31.6%). Forecast: revenue €9.19m, costs €6.81m, profit €2.38m (25.9%), year-end AuM €2.44bn, cost-income ratio 74.1% (budget 68.4%), cost per EUR m of AuM €2,863 = 28.6 bps (budget €2,650 = 26.5 bps).
 
 ## Watch out for
 
