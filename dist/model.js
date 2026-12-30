@@ -52,35 +52,52 @@ export const TEAMS=[
 ];
 export const sum=a=>a.reduce((s,v)=>s+v,0);
 export const pct=(a,b)=>b===0?null:a/b*100;
-export function defaults(){return {method:'bottomup',cutoff:6,segments:SEGMENTS.map(g=>({...g})),market:{equity:5,fixed:2,multi:3.5,alt:4},performanceFees:300000,costCap:6600000,units:320,load:22,payRise:3,days:200,vendorUnit:1500,projectUnit:60000,seat:350,itSeat:250,uplifts:{personnel:4,external:3,vendor:3,it:3,project:0,other:3},forecastRevenue:2,forecastCost:2,teams:TEAMS.map(d=>({id:d.id,heads:d.fte,workload:100,hires:0,hireWorkload:100,hireMonth:7,salary:d.salary,ext:d.ext,rate:d.rate,vendor:d.vendor,it:d.it,project:d.project,other:d.other,projects:d.projects,fixedIt:d.it-d.fte*250*12,fixedOther:d.other-d.fte*350*12,weight:d.weight,adjust:0,tags:Object.fromEntries(CATS.map(k=>[k,d.change.includes(k)?'change':'run'])),approved:Object.fromEntries(CATS.map(k=>[k,true])),rationale:{personnel:'Core team for agreed service delivery',external:'Specialist capacity and temporary coverage',vendor:'Contracted professional and outsourced services',it:'Market data, software licences and infrastructure',project:'Approved transformation initiatives',other:'Travel, premises and operational overhead'}}))};}
+export function defaults(){return {method:'bottomup',cutoff:6,segments:SEGMENTS.map(g=>({...g})),market:{equity:5,fixed:2,multi:3.5,alt:4},performanceFees:300000,costCap:6600000,units:320,load:22,payRise:3,payRiseMonth:4,days:200,vendorUnit:1500,projectUnit:60000,seat:350,itSeat:250,uplifts:{personnel:4,external:3,vendor:3,it:3,project:0,other:3},forecastRevenue:0,forecastAdjust:Object.fromEntries(DEPTS.map(d=>[d.id,0])),teams:TEAMS.map(d=>({id:d.id,heads:d.fte,workload:100,hires:0,hireWorkload:100,hireMonth:7,salary:d.salary,ext:d.ext,rate:d.rate,vendor:d.vendor,it:d.it,project:d.project,other:d.other,projects:d.projects,fixedIt:d.it-d.fte*250*12,fixedOther:d.other-d.fte*350*12,weight:d.weight,adjust:0,tags:Object.fromEntries(CATS.map(k=>[k,d.change.includes(k)?'change':'run'])),approved:Object.fromEntries(CATS.map(k=>[k,true])),rationale:{personnel:'Core team for agreed service delivery',external:'Specialist capacity and temporary coverage',vendor:'Contracted professional and outsourced services',it:'Market data, software licences and infrastructure',project:'Approved transformation initiatives',other:'Travel, premises and operational overhead'}}))};}
 export const clone=o=>JSON.parse(JSON.stringify(o));
 // FY2025 actual costs: the same team size at pre-rise salaries plus employer on-cost.
 const PRIOR_LOAD=22;
 export const priorTeam=d=>({personnel:d.fte*d.salary*(1+PRIOR_LOAD/100),external:d.ext*200*d.rate,vendor:d.vendor*.95,it:d.it*.94,project:d.project*.9,other:d.other*.97});
 export function prior(){const costs=TEAMS.map(d=>sum(Object.values(priorTeam(d))));return {revenue:9000000,cost:sum(costs)};}
-// Rolls each segment forward month by month. Market performance is earned on opening AuM, so a month's own net new money
-// earns a return from the next month. Average AuM for a month = (opening + closing) / 2.
-export function rollForward(segments,monthlyReturn,monthlyFlow){
- return segments.map(g=>{
-  let aum=g.aumM*1e6;
-  const months=Array.from({length:12},(_,i)=>{
-   const opening=aum,flow=monthlyFlow(g,i),market=opening*monthlyReturn(g,i),closing=opening+flow+market,average=(opening+closing)/2;
-   aum=closing;
-   return {opening,flow,market,closing,average,fee:average*g.feeBps/10000/12};
-  });
-  return {id:g.id,asset:g.asset,channel:g.channel,feeBps:g.feeBps,opening:months[0].opening,closing:aum,average:sum(months.map(m=>m.average))/12,flow:sum(months.map(m=>m.flow)),market:sum(months.map(m=>m.market)),fees:sum(months.map(m=>m.fee)),months};
+// Rolls one segment's AuM through the months from index `first` to December. Market performance is earned on opening AuM, so a month's
+// own net new money earns a return from the next month. Average AuM for a month = (opening + closing) / 2.
+function rollMonths(g,startAum,first,monthlyReturn,monthlyFlow){
+ let aum=startAum;
+ return Array.from({length:12-first},(_,k)=>{
+  const i=first+k,opening=aum,market=opening*monthlyReturn(g,i),available=opening+market,flow=monthlyFlow(g,i,available),closing=available+flow,average=(opening+closing)/2;
+  aum=closing;
+  return {opening,flow,market,closing,average,fee:average*g.feeBps/10000/12};
  });
 }
+const segmentYear=(g,months)=>({id:g.id,asset:g.asset,channel:g.channel,feeBps:g.feeBps,opening:months[0].opening,closing:months[11].closing,average:sum(months.map(m=>m.average))/12,flow:sum(months.map(m=>m.flow)),market:sum(months.map(m=>m.market)),fees:sum(months.map(m=>m.fee)),months});
+export const rollForward=(segments,monthlyReturn,monthlyFlow)=>segments.map(g=>segmentYear(g,rollMonths(g,g.aumM*1e6,0,monthlyReturn,monthlyFlow)));
+// Planned market performance and net new money, shared by the budget and the open months of the forecast.
+const planReturn=s=>g=>(1+s.market[g.asset]/100)**(1/12)-1;
+const planFlow=g=>g.flowM*1e6/12;
 export const feeMargin=(fees,average)=>average?fees/average*10000:null;
 // Revenue is one company-level plan, shared by all five budgeting methods.
 export function revenuePlan(s){
- const segments=rollForward(s.segments,g=>(1+s.market[g.asset]/100)**(1/12)-1,g=>g.flowM*1e6/12);
+ const segments=rollForward(s.segments,planReturn(s),planFlow);
  const total=k=>sum(segments.map(g=>g[k])),managementFees=total('fees'),performanceFees=s.performanceFees;
  const months=Array.from({length:12},(_,i)=>{
   const at=k=>sum(segments.map(g=>g.months[i][k])),performanceFee=i===PERFORMANCE_FEE_MONTH?performanceFees:0;
   return {opening:at('opening'),flow:at('flow'),market:at('market'),closing:at('closing'),average:at('average'),managementFee:at('fee'),performanceFee,revenue:at('fee')+performanceFee};
  });
  return {segments,months,opening:total('opening'),flow:total('flow'),market:total('market'),closing:total('closing'),average:total('average'),managementFees,performanceFees,revenue:managementFees+performanceFees,feeMarginBps:feeMargin(managementFees,total('average'))};
+}
+// AuM and revenue forecast: actual AuM for closed months, then a roll-forward from the actual AuM at the cutoff using planned
+// market performance, net new money and fee rates. Without closed months it starts from planned opening AuM.
+export function revenueForecast(s){
+ const n=s.cutoff;
+ const segments=s.segments.map((g,k)=>{
+  const closed=ACTUAL.segments[k].months.slice(0,n);
+  // Actual AuM can be lower than planned, so outflows stop when a segment is empty.
+  return segmentYear(g,[...closed,...rollMonths(g,n?closed[n-1].closing:g.aumM*1e6,n,planReturn(s),(x,i,available)=>Math.max(planFlow(x),-available))]);
+ });
+ const months=Array.from({length:12},(_,i)=>{
+  const at=k=>sum(segments.map(g=>g.months[i][k]));
+  return {opening:at('opening'),flow:at('flow'),market:at('market'),closing:at('closing'),average:at('average'),revenue:i<n?ACTUAL.revenue[i]:(at('fee')+(i===PERFORMANCE_FEE_MONTH?s.performanceFees:0))*(1+s.forecastRevenue/100)};
+ });
+ return {segments,months,cutoffAum:n?months[n-1].closing:months[0].opening,closing:months[11].closing,revenue:sum(months.map(m=>m.revenue))};
 }
 // Splits personnel cost into its parts. Working back from the total keeps the parts equal to it under every method.
 function splitPersonnel(cost,rise,load){
@@ -90,19 +107,20 @@ function splitPersonnel(cost,rise,load){
 export function teamPlan(s,d,method=s.method){
  const b=TEAMS.find(x=>x.id===d.id),p=priorTeam(b),categories={},monthly={},totalWeight=sum(s.teams.map(x=>x.weight));
  const openingFte=d.heads*d.workload/100,newFte=d.hires*d.hireWorkload/100;
+ // The pay rise counts only from its effective month.
+ const riseAt=m=>m+1>=s.payRiseMonth?s.payRise/100:0,fteAt=m=>openingFte+(m+1>=d.hireMonth?newFte:0);
+ const loadedPay=MONTHS.map((_,m)=>d.salary*(1+riseAt(m))*(1+s.load/100)/12),loadedYear=sum(loadedPay);
  let avgFte=openingFte+newFte*(13-d.hireMonth)/12,endFte=openingFte+newFte,endHeads=d.heads+d.hires,externalFte=d.ext;
  if(method==='topdown'){
   const allocation=s.costCap*(totalWeight?d.weight/totalWeight:0),priorTotal=sum(Object.values(p));
   CATS.forEach(k=>categories[k]=allocation*p[k]/priorTotal);
-  const loadedSalary=d.salary*(1+s.payRise/100)*(1+s.load/100);
-  avgFte=loadedSalary?categories.personnel/loadedSalary:0;endFte=avgFte;endHeads=null;
+  avgFte=loadedYear?categories.personnel/loadedYear:0;endFte=avgFte;endHeads=null;
   externalFte=s.days*d.rate?categories.external/(s.days*d.rate):0;
  }else if(method==='incremental'){
   CATS.forEach(k=>categories[k]=p[k]*(1+s.uplifts[k]/100)*(1+d.adjust/100));
   avgFte=b.fte;endFte=b.fte;endHeads=b.fte;externalFte=b.ext;
  }else{
-  const salary=d.salary*(1+s.payRise/100)*(1+s.load/100);
-  categories.personnel=avgFte*salary;
+  categories.personnel=sum(loadedPay.map((pay,m)=>fteAt(m)*pay));
   categories.external=d.ext*s.days*d.rate;
   categories.vendor=method==='driver'?s.units*(totalWeight?d.weight/totalWeight:0)*s.vendorUnit:d.vendor;
   categories.it=method==='driver'?avgFte*s.itSeat*12+d.fixedIt:d.it;
@@ -115,14 +133,18 @@ export function teamPlan(s,d,method=s.method){
   }
  }
  CATS.forEach(k=>monthly[k]=Array.from({length:12},(_,m)=>{
-  if(k==='personnel'&&['bottomup','driver','zero'].includes(method))return method==='zero'&&!d.approved.personnel?0:(openingFte+(m+1>=d.hireMonth?newFte:0))*d.salary*(1+s.payRise/100)*(1+s.load/100)/12;
+  if(k==='personnel'&&['bottomup','driver','zero'].includes(method))return method==='zero'&&!d.approved.personnel?0:fteAt(m)*loadedPay[m];
+  // Top-down holds implied FTE level, so its payroll also steps up when the pay rise starts.
+  if(k==='personnel'&&method==='topdown'&&loadedYear)return categories[k]*loadedPay[m]/loadedYear;
   // Per-FTE costs track hiring months in the driver model as well.
-  if(k==='it'&&method==='driver')return (openingFte+(m+1>=d.hireMonth?newFte:0))*s.itSeat+d.fixedIt/12;
-  if(k==='other'&&method==='driver')return (openingFte+(m+1>=d.hireMonth?newFte:0))*s.seat+d.fixedOther/12;
+  if(k==='it'&&method==='driver')return fteAt(m)*s.itSeat+d.fixedIt/12;
+  if(k==='other'&&method==='driver')return fteAt(m)*s.seat+d.fixedOther/12;
   return categories[k]*(k==='project'?PROJECT_PHASE[m]:1/12);
  }));
+ // Average pay rise over the year, weighted by the FTE paid in each month (level FTE for top-down).
+ const paid=MONTHS.map((_,m)=>method==='topdown'?1:fteAt(m)),averageRise=sum(paid)?sum(paid.map((v,m)=>v*riseAt(m)))/sum(paid):0;
  // Incremental plans start from FY2025 pay, so their uplift and department adjustment together act as the pay rise.
- const pcParts=method==='incremental'?splitPersonnel(categories.personnel,(1+s.uplifts.personnel/100)*(1+d.adjust/100)-1,PRIOR_LOAD/100):splitPersonnel(categories.personnel,s.payRise/100,s.load/100);
+ const pcParts=method==='incremental'?splitPersonnel(categories.personnel,(1+s.uplifts.personnel/100)*(1+d.adjust/100)-1,PRIOR_LOAD/100):splitPersonnel(categories.personnel,averageRise,s.load/100);
  const cost=sum(Object.values(categories)),tagged=t=>sum(CATS.filter(k=>d.tags[k]===t).map(k=>categories[k]));
  return {id:d.id,dept:b.dept,name:b.name,categories,pcParts,monthly,cost,pc:sum(PC_CATS.map(k=>categories[k])),npc:sum(NPC_CATS.map(k=>categories[k])),run:tagged('run'),change:tagged('change'),avgFte,endFte,endHeads,externalFte};
 }
@@ -131,12 +153,13 @@ const perFte=p=>({costPerFte:p.avgFte?p.cost/p.avgFte:null,pcPerFte:p.avgFte?p.p
 // Adds team plans together, for a department or the whole company.
 function rollUp(teams){
  const total=k=>sum(teams.map(t=>t[k])),months=k=>Array.from({length:12},(_,i)=>sum(teams.map(t=>t[k][i])));
- const p=Object.fromEntries(['cost','pc','npc','run','change','avgFte','endFte','externalFte','ytdBudget','ytdActual','forecast'].map(k=>[k,total(k)]));
+ const p=Object.fromEntries(['cost','pc','npc','run','change','avgFte','endFte','externalFte','ytdBudget','ytdActual','runRate','carried','adjustment','forecast'].map(k=>[k,total(k)]));
  return {...p,...perFte(p),endHeads:teams.some(t=>t.endHeads===null)?null:total('endHeads'),categories:Object.fromEntries(CATS.map(k=>[k,sum(teams.map(t=>t.categories[k]))])),pcParts:Object.fromEntries(Object.keys(PC_PARTS).map(k=>[k,sum(teams.map(t=>t.pcParts[k]))])),budgetMonths:months('budgetMonths'),actualMonths:months('actualMonths'),forecastMonths:months('forecastMonths')};
 }
 export function actuals(){
- const s=defaults();s.payRise=0;
- const factors={personnel:1.04,external:1.08,vendor:1.10,it:1.05,project:1.12,other:1.06};
+ // Actual payroll also gets a 3% pay rise in April and runs about 1% above plan all year.
+ const s=defaults();s.payRise=3;s.payRiseMonth=4;
+ const factors={personnel:1.04/1.03,external:1.08,vendor:1.10,it:1.05,project:1.12,other:1.06};
  const wobble=[1.02,.99,1.01,1.025,1.035,1.01,.98,1.01,1.03,1.01,1.02,1.025];
  const teams=s.teams.map(d=>{const p=teamPlan(s,d);const monthly=Object.fromEntries(CATS.map(k=>[k,p.monthly[k].map((v,i)=>v*factors[k]*(k==='personnel'?1:wobble[i]))]));return {id:d.id,monthly};});
  // Fictional monthly market returns (%) and net new money relative to plan: a weak first quarter, then a partial recovery.
@@ -147,25 +170,35 @@ export function actuals(){
  return {teams,segments,revenue};
 }
 export const ACTUAL=actuals();
+// Run-rate cost forecast for one team. The average monthly variance so far (EUR) is carried into every open month, then the
+// department's manual adjustment is applied on top. A month never falls below zero.
+// Forecast = actual YTD + remaining budget + carried variance + adjustment.
+function runRateForecast(budgetMonths,actualMonths,n,adjust){
+ const ytdBudget=sum(budgetMonths.slice(0,n)),ytdActual=sum(actualMonths.slice(0,n)),runRate=n?(ytdActual-ytdBudget)/n:0;
+ const trend=budgetMonths.slice(n).map(v=>Math.max(0,v+runRate)),open=trend.map(v=>v*(1+adjust/100));
+ const forecastMonths=[...actualMonths.slice(0,n),...open];
+ return {ytdBudget,ytdActual,runRate,carried:sum(trend)-sum(budgetMonths.slice(n)),adjustment:sum(open)-sum(trend),forecastMonths,forecast:sum(forecastMonths)};
+}
 export function calculate(s,method=s.method){
  const n=s.cutoff,teams=s.teams.map(d=>{
   const p=teamPlan(s,d,method),a=ACTUAL.teams.find(x=>x.id===d.id);
   const budgetMonths=Array.from({length:12},(_,i)=>sum(CATS.map(k=>p.monthly[k][i])));
   const actualMonths=Array.from({length:12},(_,i)=>sum(CATS.map(k=>a.monthly[k][i])));
-  const forecastMonths=budgetMonths.map((v,i)=>i<n?actualMonths[i]:v*(1+s.forecastCost/100));
-  return {...p,...perFte(p),budgetMonths,actualMonths,forecastMonths,ytdBudget:sum(budgetMonths.slice(0,n)),ytdActual:sum(actualMonths.slice(0,n)),forecast:sum(forecastMonths)};
+  return {...p,...perFte(p),budgetMonths,actualMonths,...runRateForecast(budgetMonths,actualMonths,n,s.forecastAdjust[p.dept])};
  });
  const departments=DEPTS.map(b=>{const own=teams.filter(t=>t.dept===b.id);return {id:b.id,name:b.name,...rollUp(own),teams:own};}),total=rollUp(teams);
- const aum=revenuePlan(s),revenue=aum.revenue,cost=total.cost;
- const monthly=Array.from({length:12},(_,i)=>({month:MONTHS[i],budgetRevenue:aum.months[i].revenue,actualRevenue:i<n?ACTUAL.revenue[i]:null,budgetCost:total.budgetMonths[i],actualCost:i<n?total.actualMonths[i]:null,forecastRevenue:i<n?ACTUAL.revenue[i]:aum.months[i].revenue*(1+s.forecastRevenue/100),forecastCost:total.forecastMonths[i]}));
+ const aum=revenuePlan(s),aumForecast=revenueForecast(s),revenue=aum.revenue,cost=total.cost;
+ const monthly=Array.from({length:12},(_,i)=>({month:MONTHS[i],budgetRevenue:aum.months[i].revenue,actualRevenue:i<n?ACTUAL.revenue[i]:null,budgetCost:total.budgetMonths[i],actualCost:i<n?total.actualMonths[i]:null,forecastRevenue:aumForecast.months[i].revenue,forecastCost:total.forecastMonths[i]}));
  const ytdRevenue=sum(monthly.slice(0,n).map(x=>x.actualRevenue)),ytdBudgetRevenue=sum(monthly.slice(0,n).map(x=>x.budgetRevenue)),ytdCost=total.ytdActual,ytdBudgetCost=total.ytdBudget;
  const forecastRevenue=sum(monthly.map(x=>x.forecastRevenue)),forecastCost=sum(monthly.map(x=>x.forecastCost));
- return {method,departments,teams,total,monthly,aum,revenue,cost,profit:revenue-cost,margin:pct(revenue-cost,revenue),avgFte:total.avgFte,endFte:total.endFte,endHeads:total.endHeads,externalFte:total.externalFte,ytdRevenue,ytdBudgetRevenue,ytdCost,ytdBudgetCost,ytdProfit:ytdRevenue-ytdCost,forecastRevenue,forecastCost,forecastProfit:forecastRevenue-forecastCost,forecastMargin:pct(forecastRevenue-forecastCost,forecastRevenue)};
+ return {method,departments,teams,total,monthly,aum,aumForecast,revenue,cost,profit:revenue-cost,margin:pct(revenue-cost,revenue),avgFte:total.avgFte,endFte:total.endFte,endHeads:total.endHeads,externalFte:total.externalFte,ytdRevenue,ytdBudgetRevenue,ytdCost,ytdBudgetCost,ytdProfit:ytdRevenue-ytdCost,forecastRevenue,forecastCost,forecastProfit:forecastRevenue-forecastCost,forecastMargin:pct(forecastRevenue-forecastCost,forecastRevenue)};
 }
 export function validate(s){
  const errors=[];
- for(const [key,min,max] of [['performanceFees',0,1e9],['costCap',0,1e9],['units',0,100000],['load',0,100],['payRise',-50,100],['days',0,260],['vendorUnit',0,1e7],['projectUnit',0,1e8],['seat',0,100000],['itSeat',0,100000],['forecastRevenue',-100,500],['forecastCost',-100,500]])if(!Number.isFinite(s[key])||s[key]<min||s[key]>max)errors.push(key);
+ for(const [key,min,max] of [['performanceFees',0,1e9],['costCap',0,1e9],['units',0,100000],['load',0,100],['payRise',-50,100],['days',0,260],['vendorUnit',0,1e7],['projectUnit',0,1e8],['seat',0,100000],['itSeat',0,100000],['forecastRevenue',-100,500]])if(!Number.isFinite(s[key])||s[key]<min||s[key]>max)errors.push(key);
  if(!Number.isInteger(s.cutoff)||s.cutoff<0||s.cutoff>12)errors.push('cutoff');
+ if(!Number.isInteger(s.payRiseMonth)||s.payRiseMonth<1||s.payRiseMonth>12)errors.push('payRiseMonth');
+ for(const d of DEPTS)if(!Number.isFinite(s.forecastAdjust?.[d.id])||s.forecastAdjust[d.id]<-100||s.forecastAdjust[d.id]>500)errors.push('forecastAdjust.'+d.id);
  if(!METHODS.some(x=>x.id===s.method))errors.push('method');
  if(!Array.isArray(s.teams)||s.teams.length!==TEAMS.length||s.teams.some((d,i)=>d?.id!==TEAMS[i].id))return ['teams'];
  if(!Array.isArray(s.segments)||s.segments.length!==SEGMENTS.length||s.segments.some((g,i)=>g?.id!==SEGMENTS[i].id||g.asset!==SEGMENTS[i].asset||g.channel!==SEGMENTS[i].channel))return ['segments'];

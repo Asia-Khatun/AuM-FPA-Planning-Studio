@@ -32,7 +32,7 @@ No API key, ChatGPT sign-in, paid domain, npm install or build step is required.
 | `dist/style.css` | Responsive visual design |
 | `dist/app.js` | Input handling, scenarios, charts, tables, CSV export and browser storage |
 | `dist/model.js` | AuM revenue model, five budget methods, sample data, workforce calculations and forecasts |
-| `tests/model.test.js` | Twenty-seven finance-model tests |
+| `tests/model.test.js` | Thirty-seven finance-model tests |
 | `package.json` | Optional npm commands; no third-party packages are required |
 | `.openai/hosting.json` | Optional static hosting configuration, without an account-specific Site binding |
 | `SOURCE_MANIFEST.json` | Version and checksums of the originally published app files (they no longer match) |
@@ -75,7 +75,7 @@ A public, responsive portfolio budget simulator for fictional Tarnwick Asset Man
 
 **Costs** are planned for seven teams and rolled up to five departments: Portfolio Management, Sales & Distribution, Operations, IT & Data, and Finance (core team, Accounting, Workforce Controlling).
 
-- Personnel costs (PC) = internal workforce: base salary, pay rise and employer on-cost.
+- Personnel costs (PC) = internal workforce: base salary, pay rise and employer on-cost. The pay rise counts only from its effective month (April by default). The incremental method uses a full-year uplift instead.
 - Non-personnel costs (NPC) = external workforce, vendor services, IT and data, projects and other.
 - Every cost category in every team is tagged Run or Change. By default, projects and the IT & Data external workforce are Change. Tags do not alter total cost.
 - Cost per FTE = operating cost / average internal FTE. External FTE is excluded from the divisor.
@@ -88,7 +88,14 @@ Amounts depend on the method:
 - Incremental: FY2025 actual costs × category uplift × team adjustment. Prior-year headcount stays constant.
 - Zero-based: include only approved packages, each with a rationale.
 
-Headcount × workload percentage yields FTE. Hires cost only their active months. Actuals are fixed fictional monthly data and never depend on edited assumptions. Forecast combines actuals through the cutoff with remaining budget adjusted by revenue/cost outlook percentages. Variances always display actual/forecast minus budget, with cost favourability reversed.
+Headcount × workload percentage yields FTE. Hires cost only their active months. Actuals are fixed fictional monthly data and never depend on edited assumptions.
+
+**Forecast** = actuals through the cutoff + a forecast for each open month:
+
+- Costs: (budget + the department's average monthly variance so far) × (1 + optional department adjustment), never below zero.
+- Revenue: actual AuM at the cutoff rolled forward with planned market performance, net new money and fee rates, plus performance fees in December. One optional percentage adjusts all open months.
+
+Variances always display actual/forecast minus budget, with cost favourability reversed.
 
 Revenue is planned at company level and not split by department. The six cost categories do not overlap. This management P&L omits tax, financing, depreciation and working capital. The project-cost seasonal profile sums to 100%.
 

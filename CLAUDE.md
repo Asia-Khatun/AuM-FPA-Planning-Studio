@@ -10,7 +10,7 @@ Turn this generic FP&A budgeting app into a planning tool for a **fictional asse
 4. **Budget vs actual, and forecast**
 5. **Market scenarios**
 
-Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. Steps 3–5 still use the original FP&A logic (forecast, scenarios).
+Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. The pay rise has an effective month, and the forecast uses a cost run rate per department and actual AuM. Scenarios (step 5) still use the original FP&A logic.
 
 ## Rules
 
@@ -20,7 +20,7 @@ Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Ma
 
 ## Run and test
 
-- Tests: `npm test` (runs `node --test tests/model.test.js`, 27 tests; needs Node 18+)
+- Tests: `npm test` (runs `node --test tests/model.test.js`, 37 tests; needs Node 18+)
 - App: `npm start`, or without Node: `py -m http.server 4173 --bind 127.0.0.1 --directory dist`, then open http://localhost:4173
 - It must be served over HTTP; opening `index.html` directly fails because of ES modules.
 - Plain HTML/CSS/JS with no dependencies and no build step. `dist/` **is** the source, so edit it directly.
@@ -51,7 +51,8 @@ Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Ma
 - PC is also shown as base salary, pay rise and employer on-cost (`pcParts`). Under `incremental`, uplift and adjustment count as the pay rise.
 - Run/Change: one tag per team and category (`team.tags`), editable in the app. Default Change = `project` everywhere plus `external` in IT & Data; the rest is Run. Internal staff working on projects count as Run. The split covers the budget only, not actuals.
 - Cost per FTE = operating cost / average **internal** FTE (`null` without FTE); PC per FTE is shown next to it.
-- Personnel = average FTE × salary × (1 + pay rise) × (1 + employer on-cost). Hires cost only from their start month.
+- Personnel = FTE × salary × (1 + pay rise) × (1 + employer on-cost), month by month. Hires cost only from their start month; the pay rise counts only from `payRiseMonth` (default 4 = April).
+- `topdown` keeps the ceiling and level FTE, so a later pay rise means more implied FTE. `incremental` ignores `payRiseMonth`: its uplift is a full-year change versus FY2025.
 - External = external FTE × days × day rate.
 
 **Five budget methods** change how costs are built:
@@ -66,21 +67,24 @@ Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Ma
 **Budget vs actual and forecast**
 - `ACTUAL` is a fixed fictional dataset. It must never change when the user edits assumptions (tested).
 - `cutoff` (0–12) is the number of closed months.
-- Forecast = actuals for closed months + remaining budget × (1 + outlook %).
+- Cost forecast (`runRateForecast()`): each open month = (budget + average monthly YTD variance in EUR) × (1 + `state.forecastAdjust[dept]` %), never below zero. The trend is calculated per team and adds up to the department. No closed months = no trend.
+- The trend is in EUR per month, not %, so a very small YTD budget cannot blow up the forecast.
+- Bridge: forecast = actual YTD + remaining budget + `carried` + `adjustment`.
+- Revenue forecast (`revenueForecast()`): rolls forward from actual AuM per segment at the cutoff, using planned market performance, flows and fee rates; performance fees in December. `state.forecastRevenue` is an optional % for open months (default 0).
 - Variance = actual or forecast − budget. Higher costs are unfavourable.
 - Actual revenue uses its own fixed monthly market returns and flows in `actuals()`.
-- The forecast scales remaining budget revenue; it does not yet roll forward from actual AuM.
+- Sample actual payroll also gets a 3% pay rise in April (decided by the user) and runs about 1% above budget in every month. This is set in `actuals()` and does not follow the user's pay rise inputs.
 - Revenue follows monthly AuM, with performance fees in December. Project costs are seasonal; most other costs are spread evenly.
 
 **Scenarios** today are three presets in `app.js` (`preset()`: base, growth, efficiency) plus up to 20 saved by the user. They change operating inputs; there are no market shocks yet. Growth also adds net new money of 5% of opening AuM.
 
-Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40bn, year-end AuM €2.56bn, net new money €72m, fee margin 37.6 bps, revenue €9.60m (management fees €9.30m + performance fees €0.30m), costs €6.60m (PC €4.36m, NPC €2.24m; Run €5.96m, Change €0.64m), 45 FTE, cost per FTE €147k, profit €3.01m (31.3%), forecast profit €2.75m.
+Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40bn, year-end AuM €2.56bn, net new money €72m, fee margin 37.6 bps, revenue €9.60m (management fees €9.30m + performance fees €0.30m), costs €6.56m (PC €4.33m, NPC €2.24m; Run €5.93m, Change €0.64m), 45 FTE, cost per FTE €146k, profit €3.04m (31.6%). Forecast: revenue €9.19m, costs €6.81m, profit €2.38m (25.9%), year-end AuM €2.44bn.
 
 ## Watch out for
 
 - FY2025 revenue (`9000000` in `prior()`) is only shown for reference; it no longer drives the plan.
 - `ACTUAL` is built from `defaults()`, `TEAMS` and `SEGMENTS`, so editing the sample data also changes the actuals.
 - `validate()` requires the seven teams and the eight segments in order.
-- State is stored in browser `localStorage` under `fpa-studio-v4`. Change that key if the state shape changes, or old saved data may break the app.
+- State is stored in browser `localStorage` under `fpa-studio-v5`. Change that key if the state shape changes, or old saved data may break the app.
 - `SOURCE_MANIFEST.json` holds checksums of the original `dist/` files; they stop matching after the first edit.
 - The methodology notes in `index.html` and the README describe the formulas. Update them when the logic changes.
