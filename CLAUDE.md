@@ -10,17 +10,17 @@ Turn this generic FP&A budgeting app into a planning tool for a **fictional asse
 4. **Budget vs actual, and forecast**
 5. **Market scenarios**
 
-Status: step 1 is done. The company is the fictional **Tarnwick Asset Management**, and revenue comes from AuM and fees. Steps 2–5 still use the original FP&A logic (departments, forecast, scenarios).
+Status: steps 1 and 2 are done. The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. Steps 3–5 still use the original FP&A logic (forecast, scenarios).
 
 ## Rules
 
 - **Always keep the current layout, fonts and colour scheme.** Reuse the existing classes and CSS variables in `dist/style.css` and the category colours in `COLORS` (`dist/model.js`).
 - **Made-up data only.** No real company, client, fund or employee data. Keep the "fictional" labels visible in the app.
-- **PC/NPC split:** PC = `personnel` (internal employees) only. NPC = `external` (contractors), `vendor`, `project` and `other`. Contractors count as NPC (decided by the user).
+- **PC/NPC split:** PC = `personnel` (internal employees) only. NPC = `external` (contractors), `vendor`, `it`, `project` and `other`. Contractors count as NPC (decided by the user).
 
 ## Run and test
 
-- Tests: `npm test` (runs `node --test tests/model.test.js`, 19 tests; needs Node 18+)
+- Tests: `npm test` (runs `node --test tests/model.test.js`, 27 tests; needs Node 18+)
 - App: `npm start`, or without Node: `py -m http.server 4173 --bind 127.0.0.1 --directory dist`, then open http://localhost:4173
 - It must be served over HTTP; opening `index.html` directly fails because of ES modules.
 - Plain HTML/CSS/JS with no dependencies and no build step. `dist/` **is** the source, so edit it directly.
@@ -37,7 +37,7 @@ Status: step 1 is done. The company is the fictional **Tarnwick Asset Management
 
 ## How the model works
 
-`defaults()` creates the input state, `validate(state)` checks it, and `calculate(state, method)` returns the full result (departments, 12 months, YTD, forecast). `departmentPlan()` does the per-department cost work. Currency is EUR; the plan year is FY2026.
+`defaults()` creates the input state, `validate(state)` checks it, and `calculate(state, method)` returns the full result (departments, teams, company total, 12 months, YTD, forecast). `teamPlan()` does the per-team cost work; `rollUp()` adds teams into departments and the company total. Currency is EUR; the plan year is FY2026.
 
 **Revenue** (`revenuePlan()`; company level only, not split by department; the same for all five methods)
 - Eight segments (`SEGMENTS`): Equity, Fixed Income, Multi-Asset, Alternatives × Retail, Institutional. Each has `aumM` and `flowM` (EUR **millions**) and `feeBps`. Everything else in the model is in EUR.
@@ -46,15 +46,19 @@ Status: step 1 is done. The company is the fictional **Tarnwick Asset Management
 - Management fee = average monthly AuM × bps / 12. Performance fees are a typed annual amount, booked in December.
 - Average fee margin = management fees / average AuM, excluding performance fees.
 
-**Costs**: five departments (Sales, Marketing, Accounting, Finance, Workforce Controlling) × five categories (`personnel`, `external`, `vendor`, `project`, `other`)
+**Costs**: seven teams (`TEAMS`, state in `state.teams`) roll up to five departments (`DEPTS`) × six categories (`personnel`, `external`, `vendor`, `it`, `project`, `other`)
+- Departments: Portfolio Management, Sales & Distribution, Operations, IT & Data, Finance. Only Finance has sub-teams: core team, Accounting, Workforce Controlling. Inputs are per team.
+- PC is also shown as base salary, pay rise and employer on-cost (`pcParts`). Under `incremental`, uplift and adjustment count as the pay rise.
+- Run/Change: one tag per team and category (`team.tags`), editable in the app. Default Change = `project` everywhere plus `external` in IT & Data; the rest is Run. Internal staff working on projects count as Run. The split covers the budget only, not actuals.
+- Cost per FTE = operating cost / average **internal** FTE (`null` without FTE); PC per FTE is shown next to it.
 - Personnel = average FTE × salary × (1 + pay rise) × (1 + employer on-cost). Hires cost only from their start month.
-- External = external FTE × days × day rate. The app currently shows it as its own category, labelled neither PC nor NPC; see the PC/NPC rule above.
+- External = external FTE × days × day rate.
 
 **Five budget methods** change how costs are built:
-- `topdown`: cost ceiling split by department weight, then by FY2025 category mix; FTE is implied
-- `bottomup`: sum of department requests (the default)
-- `driver`: vendor (client mandates), project and seat costs follow activity volumes
-- `incremental`: FY2025 costs × category uplift × department adjustment
+- `topdown`: cost ceiling split by team weight, then by FY2025 category mix; FTE is implied
+- `bottomup`: sum of team requests (the default)
+- `driver`: vendor (client mandates), project, IT and seat costs follow activity volumes
+- `incremental`: FY2025 costs × category uplift × team adjustment
 - `zero`: bottom-up amounts, but only for approved packages
 
 **Profit** = revenue − operating costs. No tax, financing, depreciation or working capital.
@@ -70,13 +74,13 @@ Status: step 1 is done. The company is the fictional **Tarnwick Asset Management
 
 **Scenarios** today are three presets in `app.js` (`preset()`: base, growth, efficiency) plus up to 20 saved by the user. They change operating inputs; there are no market shocks yet. Growth also adds net new money of 5% of opening AuM.
 
-Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40bn, year-end AuM €2.56bn, net new money €72m, fee margin 37.6 bps, revenue €9.60m (management fees €9.30m + performance fees €0.30m), costs €6.61m, profit €3.00m (31.2%), forecast profit €2.73m.
+Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40bn, year-end AuM €2.56bn, net new money €72m, fee margin 37.6 bps, revenue €9.60m (management fees €9.30m + performance fees €0.30m), costs €6.60m (PC €4.36m, NPC €2.24m; Run €5.96m, Change €0.64m), 45 FTE, cost per FTE €147k, profit €3.01m (31.3%), forecast profit €2.75m.
 
 ## Watch out for
 
 - FY2025 revenue (`9000000` in `prior()`) is only shown for reference; it no longer drives the plan.
-- `ACTUAL` is built from `defaults()`, `DEPTS` and `SEGMENTS`, so editing the sample data also changes the actuals.
-- `validate()` requires exactly five departments and the eight segments in order.
-- State is stored in browser `localStorage` under `fpa-studio-v3`. Change that key if the state shape changes, or old saved data may break the app.
+- `ACTUAL` is built from `defaults()`, `TEAMS` and `SEGMENTS`, so editing the sample data also changes the actuals.
+- `validate()` requires the seven teams and the eight segments in order.
+- State is stored in browser `localStorage` under `fpa-studio-v4`. Change that key if the state shape changes, or old saved data may break the app.
 - `SOURCE_MANIFEST.json` holds checksums of the original `dist/` files; they stop matching after the first edit.
 - The methodology notes in `index.html` and the README describe the formulas. Update them when the logic changes.

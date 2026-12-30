@@ -1,13 +1,19 @@
 export const METHODS = [
  {id:'topdown',name:'Top-down',short:'Allocate a ceiling',description:'Set an operating cost ceiling. Department weights allocate the ceiling; last year’s category mix allocates each department’s costs. FTE is implied by the personnel allocation.'},
- {id:'bottomup',name:'Bottom-up',short:'Build from requests',description:'Add each department’s internal workforce, external capacity, vendor, project and other non-personnel requests. New hires cost only the months from their start month.'},
- {id:'driver',name:'Driver-based',short:'Connect activity to cost',description:'Workforce uses FTE and rates; vendor cost follows client mandate volume and workload share; projects use count × unit cost; other NPC uses seat costs plus fixed overhead.'},
+ {id:'bottomup',name:'Bottom-up',short:'Build from requests',description:'Add each department’s internal workforce, external workforce, vendor, IT and data, project and other requests. New hires cost only the months from their start month.'},
+ {id:'driver',name:'Driver-based',short:'Connect activity to cost',description:'Workforce uses FTE and rates; vendor cost follows client mandate volume and workload share; projects use count × unit cost; IT and data and other NPC use a monthly cost per FTE plus a fixed amount.'},
  {id:'incremental',name:'Incremental',short:'Adjust last year',description:'Start with FY2025 actual costs, then apply category uplifts. Each department can add a cost adjustment. Headcount stays at last year’s level; payroll uplift changes pay, not FTE.'},
  {id:'zero',name:'Zero-based',short:'Justify each package',description:'Start each category at zero and include only approved packages. Amounts come from the department request inputs. Every included package has a visible business rationale; unapproved packages contribute no cost or FTE.'}
 ];
-export const CATS=['personnel','external','vendor','project','other'];
-export const LABELS={personnel:'Internal workforce',external:'External workforce',vendor:'Vendor services',project:'Project costs',other:'Other NPC'};
-export const COLORS={personnel:'#175e59',external:'#5a9a90',vendor:'#7b87b8',project:'#b1b7d7',other:'#d9c59c'};
+export const CATS=['personnel','external','vendor','it','project','other'];
+export const LABELS={personnel:'Internal workforce',external:'External workforce',vendor:'Vendor services',it:'IT and data',project:'Projects',other:'Other NPC'};
+export const COLORS={personnel:'#175e59',external:'#5a9a90',vendor:'#7b87b8',it:'#b49b70',project:'#b1b7d7',other:'#d9c59c'};
+// Personnel costs (PC) are internal employees only. Everything else, contractors included, is non-personnel cost (NPC).
+export const PC_CATS=['personnel'];
+export const PC_PARTS={salary:'Base salary',payRise:'Pay rise',onCost:'Employer on-cost'};
+export const NPC_CATS=CATS.filter(k=>!PC_CATS.includes(k));
+// Run = keeping the business operating. Change = altering how it operates. Each team's cost category carries exactly one tag.
+export const TAGS={run:'Run',change:'Change'};
 export const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 export const ASSETS={equity:'Equity',fixed:'Fixed Income',multi:'Multi-Asset',alt:'Alternatives'};
 export const CHANNELS={retail:'Retail',inst:'Institutional'};
@@ -27,18 +33,31 @@ export const segmentName=g=>ASSETS[g.asset]+' · '+CHANNELS[g.channel];
 export const PERFORMANCE_FEE_MONTH=11;
 export const PROJECT_PHASE=[.02,.04,.09,.05,.08,.12,.05,.06,.14,.08,.12,.15];
 export const DEPTS=[
- {id:'sales',name:'Sales',tag:'Commercial',fte:18,salary:72000,ext:2,rate:650,vendor:100000,project:120000,other:180000,projects:2,weight:35,priorPersonnel:1581120},
- {id:'marketing',name:'Marketing',tag:'Growth',fte:10,salary:65000,ext:1.5,rate:600,vendor:180000,project:90000,other:100000,projects:2,weight:23,priorPersonnel:793000},
- {id:'accounting',name:'Accounting',tag:'Control',fte:7,salary:62000,ext:1,rate:550,vendor:80000,project:60000,other:70000,projects:1,weight:13,priorPersonnel:529480},
- {id:'finance',name:'Finance',tag:'Planning',fte:9,salary:78000,ext:1,rate:700,vendor:110000,project:120000,other:90000,projects:2,weight:19,priorPersonnel:856440},
- {id:'workforce',name:'Workforce Controlling',tag:'People & capacity',fte:6,salary:68000,ext:.5,rate:600,vendor:50000,project:60000,other:60000,projects:1,weight:10,priorPersonnel:497760}
+ {id:'portfolio',name:'Portfolio Management'},
+ {id:'sales',name:'Sales & Distribution'},
+ {id:'operations',name:'Operations'},
+ {id:'technology',name:'IT & Data'},
+ {id:'finance',name:'Finance'}
+];
+// Costs are planned per team and rolled up to departments. Only Finance has more than one team.
+// `change` lists the categories tagged Change by default; all others are Run.
+export const TEAMS=[
+ {id:'portfolio',dept:'portfolio',name:'Portfolio Management',fte:12,salary:98000,ext:0,rate:800,vendor:90000,it:210000,project:60000,other:60000,projects:1,weight:29,change:['project']},
+ {id:'sales',dept:'sales',name:'Sales & Distribution',fte:9,salary:80000,ext:.5,rate:650,vendor:80000,it:45000,project:50000,other:110000,projects:1,weight:19,change:['project']},
+ {id:'operations',dept:'operations',name:'Operations',fte:9,salary:58000,ext:1,rate:520,vendor:170000,it:95000,project:100000,other:45000,projects:2,weight:18,change:['project']},
+ {id:'technology',dept:'technology',name:'IT & Data',fte:6,salary:72000,ext:1.5,rate:750,vendor:40000,it:190000,project:150000,other:35000,projects:2,weight:18,change:['external','project']},
+ {id:'finance-core',dept:'finance',name:'Finance core team',fte:3,salary:82000,ext:0,rate:700,vendor:20000,it:20000,project:50000,other:20000,projects:1,weight:6,change:['project']},
+ {id:'accounting',dept:'finance',name:'Accounting',fte:4,salary:60000,ext:.5,rate:550,vendor:60000,it:25000,project:0,other:22000,projects:0,weight:7,change:['project']},
+ {id:'workforce',dept:'finance',name:'Workforce Controlling',fte:2,salary:66000,ext:0,rate:600,vendor:15000,it:15000,project:0,other:12000,projects:0,weight:3,change:['project']}
 ];
 export const sum=a=>a.reduce((s,v)=>s+v,0);
 export const pct=(a,b)=>b===0?null:a/b*100;
-export function defaults(){return {method:'bottomup',cutoff:6,segments:SEGMENTS.map(g=>({...g})),market:{equity:5,fixed:2,multi:3.5,alt:4},performanceFees:300000,costCap:6600000,units:320,load:22,payRise:3,days:200,vendorUnit:1500,projectUnit:60000,seat:350,uplifts:{personnel:4,external:3,vendor:3,project:0,other:3},forecastRevenue:2,forecastCost:2,depts:DEPTS.map(d=>({id:d.id,heads:d.fte,workload:100,hires:0,hireWorkload:100,hireMonth:7,salary:d.salary,ext:d.ext,rate:d.rate,vendor:d.vendor,project:d.project,other:d.other,projects:d.projects,fixedOther:d.other-d.fte*350*12,weight:d.weight,adjust:0,approved:Object.fromEntries(CATS.map(k=>[k,true])),rationale:{personnel:'Core team for agreed service delivery',external:'Specialist capacity and temporary coverage',vendor:'Contracted platforms and professional services',project:'Approved transformation initiatives',other:'Travel, premises and operational overhead'}}))};}
+export function defaults(){return {method:'bottomup',cutoff:6,segments:SEGMENTS.map(g=>({...g})),market:{equity:5,fixed:2,multi:3.5,alt:4},performanceFees:300000,costCap:6600000,units:320,load:22,payRise:3,days:200,vendorUnit:1500,projectUnit:60000,seat:350,itSeat:250,uplifts:{personnel:4,external:3,vendor:3,it:3,project:0,other:3},forecastRevenue:2,forecastCost:2,teams:TEAMS.map(d=>({id:d.id,heads:d.fte,workload:100,hires:0,hireWorkload:100,hireMonth:7,salary:d.salary,ext:d.ext,rate:d.rate,vendor:d.vendor,it:d.it,project:d.project,other:d.other,projects:d.projects,fixedIt:d.it-d.fte*250*12,fixedOther:d.other-d.fte*350*12,weight:d.weight,adjust:0,tags:Object.fromEntries(CATS.map(k=>[k,d.change.includes(k)?'change':'run'])),approved:Object.fromEntries(CATS.map(k=>[k,true])),rationale:{personnel:'Core team for agreed service delivery',external:'Specialist capacity and temporary coverage',vendor:'Contracted professional and outsourced services',it:'Market data, software licences and infrastructure',project:'Approved transformation initiatives',other:'Travel, premises and operational overhead'}}))};}
 export const clone=o=>JSON.parse(JSON.stringify(o));
-export const priorDept=d=>({personnel:d.priorPersonnel,external:d.ext*200*d.rate,vendor:d.vendor*.95,project:d.project*.9,other:d.other*.97});
-export function prior(){const costs=DEPTS.map(d=>sum(Object.values(priorDept(d))));return {revenue:9000000,cost:sum(costs)};}
+// FY2025 actual costs: the same team size at pre-rise salaries plus employer on-cost.
+const PRIOR_LOAD=22;
+export const priorTeam=d=>({personnel:d.fte*d.salary*(1+PRIOR_LOAD/100),external:d.ext*200*d.rate,vendor:d.vendor*.95,it:d.it*.94,project:d.project*.9,other:d.other*.97});
+export function prior(){const costs=TEAMS.map(d=>sum(Object.values(priorTeam(d))));return {revenue:9000000,cost:sum(costs)};}
 // Rolls each segment forward month by month. Market performance is earned on opening AuM, so a month's own net new money
 // earns a return from the next month. Average AuM for a month = (opening + closing) / 2.
 export function rollForward(segments,monthlyReturn,monthlyFlow){
@@ -63,8 +82,13 @@ export function revenuePlan(s){
  });
  return {segments,months,opening:total('opening'),flow:total('flow'),market:total('market'),closing:total('closing'),average:total('average'),managementFees,performanceFees,revenue:managementFees+performanceFees,feeMarginBps:feeMargin(managementFees,total('average'))};
 }
-export function departmentPlan(s,d,method=s.method){
- const b=DEPTS.find(x=>x.id===d.id),p=priorDept(b),categories={},monthly={},totalWeight=sum(s.depts.map(x=>x.weight));
+// Splits personnel cost into its parts. Working back from the total keeps the parts equal to it under every method.
+function splitPersonnel(cost,rise,load){
+ const gross=cost/(1+load),salary=1+rise?gross/(1+rise):0;
+ return {salary,payRise:gross-salary,onCost:cost-gross};
+}
+export function teamPlan(s,d,method=s.method){
+ const b=TEAMS.find(x=>x.id===d.id),p=priorTeam(b),categories={},monthly={},totalWeight=sum(s.teams.map(x=>x.weight));
  const openingFte=d.heads*d.workload/100,newFte=d.hires*d.hireWorkload/100;
  let avgFte=openingFte+newFte*(13-d.hireMonth)/12,endFte=openingFte+newFte,endHeads=d.heads+d.hires,externalFte=d.ext;
  if(method==='topdown'){
@@ -81,6 +105,7 @@ export function departmentPlan(s,d,method=s.method){
   categories.personnel=avgFte*salary;
   categories.external=d.ext*s.days*d.rate;
   categories.vendor=method==='driver'?s.units*(totalWeight?d.weight/totalWeight:0)*s.vendorUnit:d.vendor;
+  categories.it=method==='driver'?avgFte*s.itSeat*12+d.fixedIt:d.it;
   categories.project=method==='driver'?d.projects*s.projectUnit:d.project;
   categories.other=method==='driver'?avgFte*s.seat*12+d.fixedOther:d.other;
   if(method==='zero'){
@@ -91,53 +116,65 @@ export function departmentPlan(s,d,method=s.method){
  }
  CATS.forEach(k=>monthly[k]=Array.from({length:12},(_,m)=>{
   if(k==='personnel'&&['bottomup','driver','zero'].includes(method))return method==='zero'&&!d.approved.personnel?0:(openingFte+(m+1>=d.hireMonth?newFte:0))*d.salary*(1+s.payRise/100)*(1+s.load/100)/12;
-  // Seat costs track hiring months in the driver model as well.
+  // Per-FTE costs track hiring months in the driver model as well.
+  if(k==='it'&&method==='driver')return (openingFte+(m+1>=d.hireMonth?newFte:0))*s.itSeat+d.fixedIt/12;
   if(k==='other'&&method==='driver')return (openingFte+(m+1>=d.hireMonth?newFte:0))*s.seat+d.fixedOther/12;
   return categories[k]*(k==='project'?PROJECT_PHASE[m]:1/12);
  }));
- const cost=sum(Object.values(categories));
- return {id:d.id,name:b.name,categories,monthly,cost,avgFte,endFte,endHeads,externalFte};
+ // Incremental plans start from FY2025 pay, so their uplift and department adjustment together act as the pay rise.
+ const pcParts=method==='incremental'?splitPersonnel(categories.personnel,(1+s.uplifts.personnel/100)*(1+d.adjust/100)-1,PRIOR_LOAD/100):splitPersonnel(categories.personnel,s.payRise/100,s.load/100);
+ const cost=sum(Object.values(categories)),tagged=t=>sum(CATS.filter(k=>d.tags[k]===t).map(k=>categories[k]));
+ return {id:d.id,dept:b.dept,name:b.name,categories,pcParts,monthly,cost,pc:sum(PC_CATS.map(k=>categories[k])),npc:sum(NPC_CATS.map(k=>categories[k])),run:tagged('run'),change:tagged('change'),avgFte,endFte,endHeads,externalFte};
+}
+// Cost per FTE divides by average internal FTE only, so it matches the months the costs cover. No FTE gives null, not zero.
+const perFte=p=>({costPerFte:p.avgFte?p.cost/p.avgFte:null,pcPerFte:p.avgFte?p.pc/p.avgFte:null});
+// Adds team plans together, for a department or the whole company.
+function rollUp(teams){
+ const total=k=>sum(teams.map(t=>t[k])),months=k=>Array.from({length:12},(_,i)=>sum(teams.map(t=>t[k][i])));
+ const p=Object.fromEntries(['cost','pc','npc','run','change','avgFte','endFte','externalFte','ytdBudget','ytdActual','forecast'].map(k=>[k,total(k)]));
+ return {...p,...perFte(p),endHeads:teams.some(t=>t.endHeads===null)?null:total('endHeads'),categories:Object.fromEntries(CATS.map(k=>[k,sum(teams.map(t=>t.categories[k]))])),pcParts:Object.fromEntries(Object.keys(PC_PARTS).map(k=>[k,sum(teams.map(t=>t.pcParts[k]))])),budgetMonths:months('budgetMonths'),actualMonths:months('actualMonths'),forecastMonths:months('forecastMonths')};
 }
 export function actuals(){
  const s=defaults();s.payRise=0;
- const factors={personnel:1.04,external:1.08,vendor:1.10,project:1.12,other:1.06};
+ const factors={personnel:1.04,external:1.08,vendor:1.10,it:1.05,project:1.12,other:1.06};
  const wobble=[1.02,.99,1.01,1.025,1.035,1.01,.98,1.01,1.03,1.01,1.02,1.025];
- const departments=s.depts.map(d=>{const p=departmentPlan(s,d);const monthly=Object.fromEntries(CATS.map(k=>[k,p.monthly[k].map((v,i)=>v*factors[k]*(k==='personnel'?1:wobble[i]))]));return {id:d.id,monthly};});
+ const teams=s.teams.map(d=>{const p=teamPlan(s,d);const monthly=Object.fromEntries(CATS.map(k=>[k,p.monthly[k].map((v,i)=>v*factors[k]*(k==='personnel'?1:wobble[i]))]));return {id:d.id,monthly};});
  // Fictional monthly market returns (%) and net new money relative to plan: a weak first quarter, then a partial recovery.
  const returns={equity:[.4,-2.6,-3.4,.6,1.4,1.2,.9,-.4,1.1,.8,.5,.7],fixed:[.1,-.3,-.5,.2,.3,.2,.2,.1,.2,.1,.2,.1],multi:[.2,-1.4,-1.9,.4,.8,.7,.5,-.1,.6,.4,.3,.4],alt:[.3,.1,-.4,.2,.3,.3,.3,.2,.3,.3,.3,.4]};
  const flowPace=[.4,-.6,-1.2,.1,.5,.7,.9,.8,1,1.1,.9,1];
  const segments=rollForward(s.segments,(g,i)=>returns[g.asset][i]/100,(g,i)=>g.flowM*1e6/12*(g.flowM<0?2-flowPace[i]:flowPace[i]));
  const revenue=MONTHS.map((_,i)=>sum(segments.map(g=>g.months[i].fee))+(i===PERFORMANCE_FEE_MONTH?210000:0));
- return {departments,segments,revenue};
+ return {teams,segments,revenue};
 }
 export const ACTUAL=actuals();
 export function calculate(s,method=s.method){
- const n=s.cutoff,departments=s.depts.map(d=>{
-  const p=departmentPlan(s,d,method),a=ACTUAL.departments.find(x=>x.id===d.id);
+ const n=s.cutoff,teams=s.teams.map(d=>{
+  const p=teamPlan(s,d,method),a=ACTUAL.teams.find(x=>x.id===d.id);
   const budgetMonths=Array.from({length:12},(_,i)=>sum(CATS.map(k=>p.monthly[k][i])));
   const actualMonths=Array.from({length:12},(_,i)=>sum(CATS.map(k=>a.monthly[k][i])));
   const forecastMonths=budgetMonths.map((v,i)=>i<n?actualMonths[i]:v*(1+s.forecastCost/100));
-  return {...p,budgetMonths,actualMonths,forecastMonths,ytdBudget:sum(budgetMonths.slice(0,n)),ytdActual:sum(actualMonths.slice(0,n)),forecast:sum(forecastMonths)};
+  return {...p,...perFte(p),budgetMonths,actualMonths,forecastMonths,ytdBudget:sum(budgetMonths.slice(0,n)),ytdActual:sum(actualMonths.slice(0,n)),forecast:sum(forecastMonths)};
  });
- const aum=revenuePlan(s),revenue=aum.revenue,cost=sum(departments.map(d=>d.cost));
- const monthly=Array.from({length:12},(_,i)=>({month:MONTHS[i],budgetRevenue:aum.months[i].revenue,actualRevenue:i<n?ACTUAL.revenue[i]:null,budgetCost:sum(departments.map(d=>d.budgetMonths[i])),actualCost:i<n?sum(departments.map(d=>d.actualMonths[i])):null,forecastRevenue:i<n?ACTUAL.revenue[i]:aum.months[i].revenue*(1+s.forecastRevenue/100),forecastCost:sum(departments.map(d=>d.forecastMonths[i]))}));
- const ytdRevenue=sum(monthly.slice(0,n).map(x=>x.actualRevenue)),ytdBudgetRevenue=sum(monthly.slice(0,n).map(x=>x.budgetRevenue)),ytdCost=sum(departments.map(d=>d.ytdActual)),ytdBudgetCost=sum(departments.map(d=>d.ytdBudget));
+ const departments=DEPTS.map(b=>{const own=teams.filter(t=>t.dept===b.id);return {id:b.id,name:b.name,...rollUp(own),teams:own};}),total=rollUp(teams);
+ const aum=revenuePlan(s),revenue=aum.revenue,cost=total.cost;
+ const monthly=Array.from({length:12},(_,i)=>({month:MONTHS[i],budgetRevenue:aum.months[i].revenue,actualRevenue:i<n?ACTUAL.revenue[i]:null,budgetCost:total.budgetMonths[i],actualCost:i<n?total.actualMonths[i]:null,forecastRevenue:i<n?ACTUAL.revenue[i]:aum.months[i].revenue*(1+s.forecastRevenue/100),forecastCost:total.forecastMonths[i]}));
+ const ytdRevenue=sum(monthly.slice(0,n).map(x=>x.actualRevenue)),ytdBudgetRevenue=sum(monthly.slice(0,n).map(x=>x.budgetRevenue)),ytdCost=total.ytdActual,ytdBudgetCost=total.ytdBudget;
  const forecastRevenue=sum(monthly.map(x=>x.forecastRevenue)),forecastCost=sum(monthly.map(x=>x.forecastCost));
- return {method,departments,monthly,aum,revenue,cost,profit:revenue-cost,margin:pct(revenue-cost,revenue),avgFte:sum(departments.map(d=>d.avgFte)),endFte:sum(departments.map(d=>d.endFte)),endHeads:method==='topdown'?null:sum(departments.map(d=>d.endHeads)),externalFte:sum(departments.map(d=>d.externalFte)),ytdRevenue,ytdBudgetRevenue,ytdCost,ytdBudgetCost,ytdProfit:ytdRevenue-ytdCost,forecastRevenue,forecastCost,forecastProfit:forecastRevenue-forecastCost,forecastMargin:pct(forecastRevenue-forecastCost,forecastRevenue)};
+ return {method,departments,teams,total,monthly,aum,revenue,cost,profit:revenue-cost,margin:pct(revenue-cost,revenue),avgFte:total.avgFte,endFte:total.endFte,endHeads:total.endHeads,externalFte:total.externalFte,ytdRevenue,ytdBudgetRevenue,ytdCost,ytdBudgetCost,ytdProfit:ytdRevenue-ytdCost,forecastRevenue,forecastCost,forecastProfit:forecastRevenue-forecastCost,forecastMargin:pct(forecastRevenue-forecastCost,forecastRevenue)};
 }
 export function validate(s){
  const errors=[];
- for(const [key,min,max] of [['performanceFees',0,1e9],['costCap',0,1e9],['units',0,100000],['load',0,100],['payRise',-50,100],['days',0,260],['vendorUnit',0,1e7],['projectUnit',0,1e8],['seat',0,100000],['forecastRevenue',-100,500],['forecastCost',-100,500]])if(!Number.isFinite(s[key])||s[key]<min||s[key]>max)errors.push(key);
+ for(const [key,min,max] of [['performanceFees',0,1e9],['costCap',0,1e9],['units',0,100000],['load',0,100],['payRise',-50,100],['days',0,260],['vendorUnit',0,1e7],['projectUnit',0,1e8],['seat',0,100000],['itSeat',0,100000],['forecastRevenue',-100,500],['forecastCost',-100,500]])if(!Number.isFinite(s[key])||s[key]<min||s[key]>max)errors.push(key);
  if(!Number.isInteger(s.cutoff)||s.cutoff<0||s.cutoff>12)errors.push('cutoff');
  if(!METHODS.some(x=>x.id===s.method))errors.push('method');
- if(!Array.isArray(s.depts)||s.depts.length!==5)return ['departments'];
+ if(!Array.isArray(s.teams)||s.teams.length!==TEAMS.length||s.teams.some((d,i)=>d?.id!==TEAMS[i].id))return ['teams'];
  if(!Array.isArray(s.segments)||s.segments.length!==SEGMENTS.length||s.segments.some((g,i)=>g?.id!==SEGMENTS[i].id||g.asset!==SEGMENTS[i].asset||g.channel!==SEGMENTS[i].channel))return ['segments'];
  for(const k of Object.keys(ASSETS))if(!Number.isFinite(s.market?.[k])||s.market[k]<-100||s.market[k]>200)errors.push('market.'+k);
  for(const g of s.segments)for(const [k,min,max] of [['aumM',0,1e6],['feeBps',0,1000],['flowM',-1e6,1e6]])if(!Number.isFinite(g[k])||g[k]<min||g[k]>max)errors.push(g.id+'.'+k);
  // Outflows cannot exceed the money that is there. The tolerance only absorbs floating-point noise.
  if(!errors.length&&revenuePlan(s).segments.some(g=>g.months.some(m=>m.closing<-.01)))errors.push('negative AuM');
  for(const k of CATS)if(!Number.isFinite(s.uplifts[k])||s.uplifts[k]<-100||s.uplifts[k]>500)errors.push(k);
- s.depts.forEach(d=>{for(const k of ['heads','hires','salary','ext','rate','vendor','project','other','projects','fixedOther','weight'])if(!Number.isFinite(d[k])||d[k]<0||d[k]>1e9)errors.push(d.id+'.'+k);for(const k of ['workload','hireWorkload'])if(!Number.isFinite(d[k])||d[k]<1||d[k]>100)errors.push(k);if(!Number.isInteger(d.heads)||!Number.isInteger(d.hires))errors.push('headcount');if(!Number.isInteger(d.hireMonth)||d.hireMonth<1||d.hireMonth>12)errors.push('hireMonth');if(!Number.isFinite(d.adjust)||d.adjust<-100||d.adjust>500)errors.push('adjust');});
- if(!sum(s.depts.map(d=>d.weight))&&['topdown','driver'].includes(s.method))errors.push('allocation weights must total more than zero');
+ s.teams.forEach(d=>{for(const k of CATS)if(!Object.hasOwn(TAGS,d.tags?.[k]))errors.push(d.id+'.tags.'+k);for(const k of ['heads','hires','salary','ext','rate','vendor','it','project','other','projects','fixedIt','fixedOther','weight'])if(!Number.isFinite(d[k])||d[k]<0||d[k]>1e9)errors.push(d.id+'.'+k);for(const k of ['workload','hireWorkload'])if(!Number.isFinite(d[k])||d[k]<1||d[k]>100)errors.push(k);if(!Number.isInteger(d.heads)||!Number.isInteger(d.hires))errors.push('headcount');if(!Number.isInteger(d.hireMonth)||d.hireMonth<1||d.hireMonth>12)errors.push('hireMonth');if(!Number.isFinite(d.adjust)||d.adjust<-100||d.adjust>500)errors.push('adjust');});
+ if(!sum(s.teams.map(d=>d.weight))&&['topdown','driver'].includes(s.method))errors.push('allocation weights must total more than zero');
  return errors;
 }

@@ -32,7 +32,7 @@ No API key, ChatGPT sign-in, paid domain, npm install or build step is required.
 | `dist/style.css` | Responsive visual design |
 | `dist/app.js` | Input handling, scenarios, charts, tables, CSV export and browser storage |
 | `dist/model.js` | AuM revenue model, five budget methods, sample data, workforce calculations and forecasts |
-| `tests/model.test.js` | Nineteen finance-model tests |
+| `tests/model.test.js` | Twenty-seven finance-model tests |
 | `package.json` | Optional npm commands; no third-party packages are required |
 | `.openai/hosting.json` | Optional static hosting configuration, without an account-specific Site binding |
 | `SOURCE_MANIFEST.json` | Version and checksums of the originally published app files (they no longer match) |
@@ -73,16 +73,23 @@ A public, responsive portfolio budget simulator for fictional Tarnwick Asset Man
 - Monthly management fee = average of opening and closing AuM × annual fee rate / 12.
 - Performance fees are a separate annual amount booked in December and excluded from the average fee margin.
 
-**Costs** depend on the method:
+**Costs** are planned for seven teams and rolled up to five departments: Portfolio Management, Sales & Distribution, Operations, IT & Data, and Finance (core team, Accounting, Workforce Controlling).
 
-- Top-down: allocate a company cost ceiling by normalised department weights, then by FY2025 category mix. Implied FTE is financial capacity, not headcount.
-- Bottom-up: total department workforce, contractor and direct cost requests.
-- Driver-based: vendor spend from client mandates and workload share; project counts × unit cost; internal capacity × monthly seat cost + fixed other overhead.
-- Incremental: FY2025 actual costs × category uplift × department adjustment. Prior-year headcount stays constant.
+- Personnel costs (PC) = internal workforce: base salary, pay rise and employer on-cost.
+- Non-personnel costs (NPC) = external workforce, vendor services, IT and data, projects and other.
+- Every cost category in every team is tagged Run or Change. By default, projects and the IT & Data external workforce are Change. Tags do not alter total cost.
+- Cost per FTE = operating cost / average internal FTE. External FTE is excluded from the divisor.
+
+Amounts depend on the method:
+
+- Top-down: allocate a company cost ceiling by normalised team weights, then by FY2025 category mix. Implied FTE is financial capacity, not headcount.
+- Bottom-up: total team workforce, contractor and direct cost requests.
+- Driver-based: vendor spend from client mandates and workload share; project counts × unit cost; internal capacity × monthly IT and seat cost + fixed amounts.
+- Incremental: FY2025 actual costs × category uplift × team adjustment. Prior-year headcount stays constant.
 - Zero-based: include only approved packages, each with a rationale.
 
 Headcount × workload percentage yields FTE. Hires cost only their active months. Actuals are fixed fictional monthly data and never depend on edited assumptions. Forecast combines actuals through the cutoff with remaining budget adjusted by revenue/cost outlook percentages. Variances always display actual/forecast minus budget, with cost favourability reversed.
 
-Revenue is planned at company level and not split by department. Personnel, external workforce, vendor services, projects and other non-personnel costs are mutually separate. This management P&L omits tax, financing, depreciation and working capital. The project-cost seasonal profile sums to 100%.
+Revenue is planned at company level and not split by department. The six cost categories do not overlap. This management P&L omits tax, financing, depreciation and working capital. The project-cost seasonal profile sums to 100%.
 
 Inputs and up to twenty saved scenarios persist in browser local storage, without cloud synchronisation. Export produces CSV with annual and monthly results and all assumptions. Public viewing is explicitly authorised by the owner. Hosting manages access; there is no in-app sharing control. Each visitor has independent local inputs and saved scenarios; no shared data is written.
