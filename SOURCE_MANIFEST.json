@@ -1,0 +1,22 @@
+{
+  "site_version": 4,
+  "source_commit": "ef049d7d67061f4be0e4061d45ae0885d8fa9b74",
+  "app_files": {
+    "dist/index.html": {
+      "sha256": "83b8ea60a1cf5b94b7765271e164a3e3add68c916df054148a2176b56699731d",
+      "bytes": 9811
+    },
+    "dist/style.css": {
+      "sha256": "a3c94ab9ff30ceef95cfeac535d7b1faf25830b466f4b2e89a53129a33c3c04b",
+      "bytes": 16669
+    },
+    "dist/app.js": {
+      "sha256": "42f22439816c113d26dfedc3f19dd867ace6cfad592e92e8185de23961e1ca01",
+      "bytes": 26196
+    },
+    "dist/model.js": {
+      "sha256": "543b47eca7cf2bd8e4e22e7af025237b913dfcd13352be8c9104c3d8d4a915aa",
+      "bytes": 10506
+    }
+  }
+}
