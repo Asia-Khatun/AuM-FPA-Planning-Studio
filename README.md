@@ -31,11 +31,11 @@ No API key, ChatGPT sign-in, paid domain, npm install or build step is required.
 | `dist/index.html` | Page structure, controls and model definitions shown in the UI |
 | `dist/style.css` | Responsive visual design |
 | `dist/app.js` | Input handling, scenarios, charts, tables, CSV export and browser storage |
-| `dist/model.js` | Five budget methods, sample data, workforce calculations and forecasts |
-| `tests/model.test.js` | Twelve finance-model tests |
+| `dist/model.js` | AuM revenue model, five budget methods, sample data, workforce calculations and forecasts |
+| `tests/model.test.js` | Nineteen finance-model tests |
 | `package.json` | Optional npm commands; no third-party packages are required |
 | `.openai/hosting.json` | Optional static hosting configuration, without an account-specific Site binding |
-| `SOURCE_MANIFEST.json` | Published source version and checksums for the app files |
+| `SOURCE_MANIFEST.json` | Version and checksums of the originally published app files (they no longer match) |
 
 ## Optional model tests
 
@@ -53,13 +53,13 @@ The sample data is fictional and bundled in `dist/model.js`. Working inputs and 
 
 ## Source provenance
 
-The four app files exactly match published Site version 4, source commit `ef049d7d67061f4be0e4061d45ae0885d8fa9b74`. This export adds these local-run instructions and removes only the account-specific project binding from the hosting configuration. Downloading or running this copy does not modify the published website.
+The app started from published Site version 4, source commit `ef049d7d67061f4be0e4061d45ae0885d8fa9b74`, and has since been changed for the asset management story. The original export added these local-run instructions and removed only the account-specific project binding from the hosting configuration. Downloading or running this copy does not modify the published website.
 
 ---
 
 # FP&A Scenario Studio
 
-A public, responsive portfolio budget simulator for fictional Aster Business Services. All monetary inputs are EUR. Uses plain browser ES modules, with no third-party runtime assets, analytics, connections or backend data storage.
+A public, responsive portfolio budget simulator for fictional Tarnwick Asset Management. All monetary inputs are EUR. Uses plain browser ES modules, with no third-party runtime assets, analytics, connections or backend data storage.
 
 ## Run and verify
 
@@ -67,14 +67,22 @@ A public, responsive portfolio budget simulator for fictional Aster Business Ser
 
 ## Model
 
+**Revenue** is one AuM-based plan shared by all five budgeting methods. AuM is split into eight segments (Equity, Fixed Income, Multi-Asset, Alternatives × Retail, Institutional), each with its own opening AuM, net new money and management fee rate in basis points. Market performance is set per asset class.
+
+- Monthly closing AuM = previous AuM + net new money + market performance.
+- Monthly management fee = average of opening and closing AuM × annual fee rate / 12.
+- Performance fees are a separate annual amount booked in December and excluded from the average fee margin.
+
+**Costs** depend on the method:
+
 - Top-down: allocate a company cost ceiling by normalised department weights, then by FY2025 category mix. Implied FTE is financial capacity, not headcount.
 - Bottom-up: total department workforce, contractor and direct cost requests.
-- Driver-based: engagements × fee; workload-based vendor spend; project counts × unit cost; internal capacity × monthly seat cost + fixed other overhead.
-- Incremental: FY2025 actuals × category uplift × department adjustment. Prior-year headcount stays constant.
+- Driver-based: vendor spend from client mandates and workload share; project counts × unit cost; internal capacity × monthly seat cost + fixed other overhead.
+- Incremental: FY2025 actual costs × category uplift × department adjustment. Prior-year headcount stays constant.
 - Zero-based: include only approved packages, each with a rationale.
 
 Headcount × workload percentage yields FTE. Hires cost only their active months. Actuals are fixed fictional monthly data and never depend on edited assumptions. Forecast combines actuals through the cutoff with remaining budget adjusted by revenue/cost outlook percentages. Variances always display actual/forecast minus budget, with cost favourability reversed.
 
-Revenue belongs solely to Sales. Personnel, external workforce, vendor services, projects and other non-personnel costs are mutually separate. This management P&L omits tax, financing, depreciation and working capital. Seasonal profiles sum to 100%.
+Revenue is planned at company level and not split by department. Personnel, external workforce, vendor services, projects and other non-personnel costs are mutually separate. This management P&L omits tax, financing, depreciation and working capital. The project-cost seasonal profile sums to 100%.
 
 Inputs and up to twenty saved scenarios persist in browser local storage, without cloud synchronisation. Export produces CSV with annual and monthly results and all assumptions. Public viewing is explicitly authorised by the owner. Hosting manages access; there is no in-app sharing control. Each visitor has independent local inputs and saved scenarios; no shared data is written.

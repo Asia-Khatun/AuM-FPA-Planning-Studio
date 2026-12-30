@@ -10,7 +10,7 @@ Turn this generic FP&A budgeting app into a planning tool for a **fictional asse
 4. **Budget vs actual, and forecast**
 5. **Market scenarios**
 
-Status: not started. The app is still the original "FP&A Scenario Studio" for the fictional Aster Business Services, and has no AuM logic yet.
+Status: step 1 is done. The company is the fictional **Tarnwick Asset Management**, and revenue comes from AuM and fees. Steps 2–5 still use the original FP&A logic (departments, forecast, scenarios).
 
 ## Rules
 
@@ -20,7 +20,7 @@ Status: not started. The app is still the original "FP&A Scenario Studio" for th
 
 ## Run and test
 
-- Tests: `npm test` (runs `node --test tests/model.test.js`, 12 tests; needs Node 18+)
+- Tests: `npm test` (runs `node --test tests/model.test.js`, 19 tests; needs Node 18+)
 - App: `npm start`, or without Node: `py -m http.server 4173 --bind 127.0.0.1 --directory dist`, then open http://localhost:4173
 - It must be served over HTTP; opening `index.html` directly fails because of ES modules.
 - Plain HTML/CSS/JS with no dependencies and no build step. `dist/` **is** the source, so edit it directly.
@@ -39,10 +39,12 @@ Status: not started. The app is still the original "FP&A Scenario Studio" for th
 
 `defaults()` creates the input state, `validate(state)` checks it, and `calculate(state, method)` returns the full result (departments, 12 months, YTD, forecast). `departmentPlan()` does the per-department cost work. Currency is EUR; the plan year is FY2026.
 
-**Revenue** (company level only, not split by department)
-- Top-down, bottom-up, zero-based: a typed annual target
-- Driver-based: engagements × average fee
-- Incremental: FY2025 revenue (€9.0m) × (1 + growth %)
+**Revenue** (`revenuePlan()`; company level only, not split by department; the same for all five methods)
+- Eight segments (`SEGMENTS`): Equity, Fixed Income, Multi-Asset, Alternatives × Retail, Institutional. Each has `aumM` and `flowM` (EUR **millions**) and `feeBps`. Everything else in the model is in EUR.
+- Market performance is an annual % per asset class (`state.market`), compounded monthly on opening AuM. Net new money is spread evenly.
+- Closing AuM = opening + net new money + market performance. Average AuM = (opening + closing) / 2 per month.
+- Management fee = average monthly AuM × bps / 12. Performance fees are a typed annual amount, booked in December.
+- Average fee margin = management fees / average AuM, excluding performance fees.
 
 **Costs**: five departments (Sales, Marketing, Accounting, Finance, Workforce Controlling) × five categories (`personnel`, `external`, `vendor`, `project`, `other`)
 - Personnel = average FTE × salary × (1 + pay rise) × (1 + employer on-cost). Hires cost only from their start month.
@@ -51,7 +53,7 @@ Status: not started. The app is still the original "FP&A Scenario Studio" for th
 **Five budget methods** change how costs are built:
 - `topdown`: cost ceiling split by department weight, then by FY2025 category mix; FTE is implied
 - `bottomup`: sum of department requests (the default)
-- `driver`: vendor, project and seat costs follow activity volumes
+- `driver`: vendor (client mandates), project and seat costs follow activity volumes
 - `incremental`: FY2025 costs × category uplift × department adjustment
 - `zero`: bottom-up amounts, but only for approved packages
 
@@ -62,17 +64,19 @@ Status: not started. The app is still the original "FP&A Scenario Studio" for th
 - `cutoff` (0–12) is the number of closed months.
 - Forecast = actuals for closed months + remaining budget × (1 + outlook %).
 - Variance = actual or forecast − budget. Higher costs are unfavourable.
-- Revenue and project costs are seasonal; most other costs are spread evenly.
+- Actual revenue uses its own fixed monthly market returns and flows in `actuals()`.
+- The forecast scales remaining budget revenue; it does not yet roll forward from actual AuM.
+- Revenue follows monthly AuM, with performance fees in December. Project costs are seasonal; most other costs are spread evenly.
 
-**Scenarios** today are three presets in `app.js` (`preset()`: base, growth, efficiency) plus up to 20 saved by the user. They change operating inputs; there are no market shocks yet.
+**Scenarios** today are three presets in `app.js` (`preset()`: base, growth, efficiency) plus up to 20 saved by the user. They change operating inputs; there are no market shocks yet. Growth also adds net new money of 5% of opening AuM.
 
-Base plan, for reference (bottom-up, actuals through June): revenue €9.60m, costs €6.61m, profit €2.99m (31.2%), forecast profit €2.75m.
+Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40bn, year-end AuM €2.56bn, net new money €72m, fee margin 37.6 bps, revenue €9.60m (management fees €9.30m + performance fees €0.30m), costs €6.61m, profit €3.00m (31.2%), forecast profit €2.73m.
 
 ## Watch out for
 
-- FY2025 revenue `9000000` is hard-coded in several places in `model.js` and also in `app.js`.
-- `ACTUAL` is built from `defaults()` and `DEPTS`, so editing the sample data also changes the actuals.
-- `validate()` requires exactly five departments.
-- State is stored in browser `localStorage` under `fpa-studio-v2`. Change that key if the state shape changes, or old saved data may break the app.
+- FY2025 revenue (`9000000` in `prior()`) is only shown for reference; it no longer drives the plan.
+- `ACTUAL` is built from `defaults()`, `DEPTS` and `SEGMENTS`, so editing the sample data also changes the actuals.
+- `validate()` requires exactly five departments and the eight segments in order.
+- State is stored in browser `localStorage` under `fpa-studio-v3`. Change that key if the state shape changes, or old saved data may break the app.
 - `SOURCE_MANIFEST.json` holds checksums of the original `dist/` files; they stop matching after the first edit.
 - The methodology notes in `index.html` and the README describe the formulas. Update them when the logic changes.
