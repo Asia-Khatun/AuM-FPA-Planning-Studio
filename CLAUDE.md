@@ -10,7 +10,7 @@ Turn this generic FP&A budgeting app into a planning tool for a **fictional asse
 4. **Budget vs actual, and forecast**
 5. **Market scenarios**
 
-Status: all five steps are done. The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. The pay rise has an effective month, and the forecast uses a cost run rate per department and actual AuM. Market scenarios shock forecast AuM and leave costs unchanged; optional management actions then lower costs.
+Status: all five steps are done, and the app is named **AuM Planning Studio** (step 6: README, public repo `aum-fpa-scenario-studio` and GitHub Pages). The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. The pay rise has an effective month, and the forecast uses a cost run rate per department and actual AuM. Market scenarios shock forecast AuM and leave costs unchanged; optional management actions then lower costs.
 
 ## Rules
 
@@ -34,6 +34,9 @@ Status: all five steps are done. The company is the fictional **Tarnwick Asset M
 | `dist/index.html` | Page structure, four tabs, methodology notes |
 | `dist/style.css` | All styling |
 | `tests/model.test.js` | Tests for `model.js` only; the UI has none |
+| `README.md` | Project story with formulas and the live link. It quotes base plan figures |
+| `docs/screenshots/` | README screenshots of the four tabs; retake them when the UI or sample data changes |
+| `.github/workflows/pages.yml` | Runs the tests, then publishes `dist/` to GitHub Pages on every push to `main` |
 
 ## How the model works
 

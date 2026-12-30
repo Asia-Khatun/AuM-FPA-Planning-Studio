@@ -1,1 +1,1 @@
-{"name":"fpa-scenario-studio","private":true,"type":"module","scripts":{"test":"node --test tests/model.test.js","start":"python -m http.server 4173 --directory dist"}}
+{"name":"aum-planning-studio","private":true,"type":"module","scripts":{"test":"node --test tests/model.test.js","start":"python -m http.server 4173 --directory dist"}}
