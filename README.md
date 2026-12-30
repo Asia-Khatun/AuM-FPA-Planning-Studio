@@ -32,7 +32,7 @@ No API key, ChatGPT sign-in, paid domain, npm install or build step is required.
 | `dist/style.css` | Responsive visual design |
 | `dist/app.js` | Input handling, scenarios, charts, tables, CSV export and browser storage |
 | `dist/model.js` | AuM revenue model, five budget methods, sample data, workforce calculations and forecasts |
-| `tests/model.test.js` | Forty-six finance-model tests |
+| `tests/model.test.js` | Sixty-one finance-model tests |
 | `package.json` | Optional npm commands; no third-party packages are required |
 | `.openai/hosting.json` | Optional static hosting configuration, without an account-specific Site binding |
 | `SOURCE_MANIFEST.json` | Version and checksums of the originally published app files (they no longer match) |
@@ -105,6 +105,18 @@ Variances always display actual/forecast minus budget and are labelled Favourabl
 - Cost per EUR m of AuM = operating costs / average AuM in EUR millions. Year-to-date costs are annualised (× 12 / closed months). It is also shown in basis points of AuM (EUR 100 per EUR m = 1 bp).
 
 **Profit gap sentence**: forecast minus budget profit, split into a revenue and a cost effect. It names the largest revenue driver (AuM, fee rates, performance fees or manual adjustment) and the department and cost type with the largest cost variance. "Mainly" means at least half of the cost effect; otherwise it says "led by".
+
+**Market scenarios** compare five presets (Base, Markets -10%, Markets +10%, Outflows EUR 300m, Stress) or a custom market move and net flow with the base forecast:
+
+- The change hits forecast AuM once, at the start of the chosen month (July by default). The market move applies to every segment; flows are then spread by AuM and stop at zero AuM.
+- Closed months never change. If the start month is already closed, the scenario starts in the first open month.
+- Performance fees scale with the market move and are zero from a market fall of 20%, as in Stress. Flows do not affect them.
+- Operating costs and fee rates stay at the base forecast, so before management actions the full revenue change reaches operating profit.
+
+**Management actions** are two optional levers, off by default. The app shows operating profit before and after them, and the share of the profit hit they offset.
+
+- Bonus cut = personnel cost forecast × bonus pool share (15% by default, illustrative and already inside personnel costs) × cut. The full-year pool can be cut because bonuses are assumed to be paid after year-end.
+- Hiring freeze: new hires planned from the scenario start month on are not made. The base plan has three, all from July: one each in Operations, IT & Data and Accounting. The fixed sample actuals do not include them.
 
 Revenue is planned at company level and not split by department. The six cost categories do not overlap. This management P&L omits tax, financing, depreciation and working capital. The project-cost seasonal profile sums to 100%.
 

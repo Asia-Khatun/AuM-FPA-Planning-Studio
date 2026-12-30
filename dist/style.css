@@ -13,3 +13,8 @@
 /* Budget vs actual & forecast: labelled variances and key ratios. */
 .flag{display:block;font-size:9px;font-weight:500}.kpi-alt{font-size:12px;letter-spacing:0;color:var(--muted)}.ratio-grid{grid-template-columns:repeat(3,1fr)}.ratio-note{margin:10px 0 18px}.ratio-table{font-size:10px}.ratio-table th,.ratio-table td{padding:6px 0 6px 6px;background:none}.ratio-table th{border-top:0}.ratio-table th:first-child,.ratio-table td:first-child{padding-left:0}.performance-table th,.performance-table td{padding-left:10px;padding-right:10px}.performance-table th:first-child,.performance-table td:first-child{padding-left:21px}.performance-table .sub-row td:first-child{padding-left:32px}
 @media(max-width:1120px){.ratio-grid{grid-template-columns:1fr}}
+
+/* Market scenarios: sliders and revenue / cost bars. */
+.shock-inputs{display:grid;grid-template-columns:1fr 1fr 150px;gap:24px;padding:4px 21px 20px}.shock-inputs .field{margin:0}.shock-inputs output{font-size:12px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--green);margin:9px 0 0;cursor:pointer}input[type=range]:disabled{opacity:.4;cursor:not-allowed}.shock-bars{margin-top:18px}.bar-list{padding:0 22px 10px}.bar-list .dept-bar{color:#627d65}.action-inputs{grid-template-columns:1fr 1fr 1fr}.action-inputs .package{padding:0}
+@media(max-width:1120px){#market .chart-header{flex-wrap:wrap}}
+@media(max-width:760px){.shock-inputs,.action-inputs{grid-template-columns:1fr;gap:16px;padding:4px 16px 18px}#shockPresets{flex-wrap:wrap}.bar-list{padding:0 16px 10px}}

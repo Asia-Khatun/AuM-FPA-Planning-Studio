@@ -41,32 +41,54 @@ export const DEPTS=[
  {id:'finance',name:'Finance'}
 ];
 // Costs are planned per team and rolled up to departments. Only Finance has more than one team.
-// `change` lists the categories tagged Change by default; all others are Run.
+// `change` lists the categories tagged Change by default; all others are Run. `hires` are planned new hires from July.
 export const TEAMS=[
  {id:'portfolio',dept:'portfolio',name:'Portfolio Management',fte:12,salary:98000,ext:0,rate:800,vendor:90000,it:210000,project:60000,other:60000,projects:1,weight:29,change:['project']},
  {id:'sales',dept:'sales',name:'Sales & Distribution',fte:9,salary:80000,ext:.5,rate:650,vendor:80000,it:45000,project:50000,other:110000,projects:1,weight:19,change:['project']},
- {id:'operations',dept:'operations',name:'Operations',fte:9,salary:58000,ext:1,rate:520,vendor:170000,it:95000,project:100000,other:45000,projects:2,weight:18,change:['project']},
- {id:'technology',dept:'technology',name:'IT & Data',fte:6,salary:72000,ext:1.5,rate:750,vendor:40000,it:190000,project:150000,other:35000,projects:2,weight:18,change:['external','project']},
+ {id:'operations',dept:'operations',name:'Operations',fte:9,hires:1,salary:58000,ext:1,rate:520,vendor:170000,it:95000,project:100000,other:45000,projects:2,weight:18,change:['project']},
+ {id:'technology',dept:'technology',name:'IT & Data',fte:6,hires:1,salary:72000,ext:1.5,rate:750,vendor:40000,it:190000,project:150000,other:35000,projects:2,weight:18,change:['external','project']},
  {id:'finance-core',dept:'finance',name:'Finance core team',fte:3,salary:82000,ext:0,rate:700,vendor:20000,it:20000,project:50000,other:20000,projects:1,weight:6,change:['project']},
- {id:'accounting',dept:'finance',name:'Accounting',fte:4,salary:60000,ext:.5,rate:550,vendor:60000,it:25000,project:0,other:22000,projects:0,weight:7,change:['project']},
+ {id:'accounting',dept:'finance',name:'Accounting',fte:4,hires:1,salary:60000,ext:.5,rate:550,vendor:60000,it:25000,project:0,other:22000,projects:0,weight:7,change:['project']},
  {id:'workforce',dept:'finance',name:'Workforce Controlling',fte:2,salary:66000,ext:0,rate:600,vendor:15000,it:15000,project:0,other:12000,projects:0,weight:3,change:['project']}
 ];
+// Market scenarios: a one-off change to AuM at the start of a chosen open month. market is a % move in every segment;
+// flowM is net new money in EUR millions (negative = outflow). Costs never follow the market; only management actions change them.
+export const MARKET_SCENARIOS=[
+ {id:'base',name:'Base',market:0,flowM:0},
+ {id:'down',name:'Markets -10%',market:-10,flowM:0},
+ {id:'up',name:'Markets +10%',market:10,flowM:0},
+ {id:'outflow',name:'Outflows EUR 300m',market:0,flowM:-300},
+ {id:'stress',name:'Stress',market:-20,flowM:-300}
+];
+// Largest custom move in either direction, for the sliders and for validation.
+export const SHOCK_LIMITS={market:50,flowM:1000};
+// Performance fees scale with the market move. From the Stress market fall (-20%) downwards there are none, so that a custom
+// scenario harsher than Stress never earns more than Stress does.
+export const NO_PERFORMANCE_FEE_MOVE=-20;
+export const performanceFeeFactor=market=>market<=NO_PERFORMANCE_FEE_MOVE?0:1+market/100;
+// Management actions, in %: size of the bonus pool as a share of personnel costs, and how much of it is cut.
+export const ACTION_LIMITS={bonusShare:50,bonusCut:100};
 export const sum=a=>a.reduce((s,v)=>s+v,0);
 export const pct=(a,b)=>b===0?null:a/b*100;
-export function defaults(){return {method:'bottomup',cutoff:6,segments:SEGMENTS.map(g=>({...g})),market:{equity:5,fixed:2,multi:3.5,alt:4},performanceFees:300000,costCap:6600000,units:320,load:22,payRise:3,payRiseMonth:4,days:200,vendorUnit:1500,projectUnit:60000,seat:350,itSeat:250,uplifts:{personnel:4,external:3,vendor:3,it:3,project:0,other:3},forecastRevenue:0,forecastAdjust:Object.fromEntries(DEPTS.map(d=>[d.id,0])),teams:TEAMS.map(d=>({id:d.id,heads:d.fte,workload:100,hires:0,hireWorkload:100,hireMonth:7,salary:d.salary,ext:d.ext,rate:d.rate,vendor:d.vendor,it:d.it,project:d.project,other:d.other,projects:d.projects,fixedIt:d.it-d.fte*250*12,fixedOther:d.other-d.fte*350*12,weight:d.weight,adjust:0,tags:Object.fromEntries(CATS.map(k=>[k,d.change.includes(k)?'change':'run'])),approved:Object.fromEntries(CATS.map(k=>[k,true])),rationale:{personnel:'Core team for agreed service delivery',external:'Specialist capacity and temporary coverage',vendor:'Contracted professional and outsourced services',it:'Market data, software licences and infrastructure',project:'Approved transformation initiatives',other:'Travel, premises and operational overhead'}}))};}
+export function defaults(){return {method:'bottomup',cutoff:6,segments:SEGMENTS.map(g=>({...g})),market:{equity:5,fixed:2,multi:3.5,alt:4},performanceFees:300000,costCap:6600000,units:320,load:22,payRise:3,payRiseMonth:4,days:200,vendorUnit:1500,projectUnit:60000,seat:350,itSeat:250,uplifts:{personnel:4,external:3,vendor:3,it:3,project:0,other:3},shock:{market:0,flowM:0,month:7},actions:{bonusShare:15,bonusCut:0,freezeHires:false},forecastRevenue:0,forecastAdjust:Object.fromEntries(DEPTS.map(d=>[d.id,0])),teams:TEAMS.map(d=>({id:d.id,heads:d.fte,workload:100,hires:d.hires??0,hireWorkload:100,hireMonth:7,salary:d.salary,ext:d.ext,rate:d.rate,vendor:d.vendor,it:d.it,project:d.project,other:d.other,projects:d.projects,fixedIt:d.it-d.fte*250*12,fixedOther:d.other-d.fte*350*12,weight:d.weight,adjust:0,tags:Object.fromEntries(CATS.map(k=>[k,d.change.includes(k)?'change':'run'])),approved:Object.fromEntries(CATS.map(k=>[k,true])),rationale:{personnel:'Core team for agreed service delivery',external:'Specialist capacity and temporary coverage',vendor:'Contracted professional and outsourced services',it:'Market data, software licences and infrastructure',project:'Approved transformation initiatives',other:'Travel, premises and operational overhead'}}))};}
 export const clone=o=>JSON.parse(JSON.stringify(o));
+// Plans saved before market scenarios or management actions existed get the neutral defaults, so they stay usable.
+export const upgrade=s=>s&&typeof s==='object'&&!('shock' in s&&'actions' in s)?{shock:defaults().shock,actions:defaults().actions,...s}:s;
 // FY2025 actual costs: the same team size at pre-rise salaries plus employer on-cost.
 const PRIOR_LOAD=22;
 export const priorTeam=d=>({personnel:d.fte*d.salary*(1+PRIOR_LOAD/100),external:d.ext*200*d.rate,vendor:d.vendor*.95,it:d.it*.94,project:d.project*.9,other:d.other*.97});
 export function prior(){const costs=TEAMS.map(d=>sum(Object.values(priorTeam(d))));return {revenue:9000000,cost:sum(costs)};}
 // Rolls one segment's AuM through the months from index `first` to December. Market performance is earned on opening AuM, so a month's
 // own net new money earns a return from the next month. Average AuM for a month = (opening + closing) / 2.
-function rollMonths(g,startAum,first,monthlyReturn,monthlyFlow){
+// An optional shock {index,market,flow} (fractions of AuM) hits at the start of one month, so that month's average already carries it in
+// full. Its two parts are reported inside that month's market performance and net new money.
+function rollMonths(g,startAum,first,monthlyReturn,monthlyFlow,shock=null){
  let aum=startAum;
  return Array.from({length:12-first},(_,k)=>{
-  const i=first+k,opening=aum,market=opening*monthlyReturn(g,i),available=opening+market,flow=monthlyFlow(g,i,available),closing=available+flow,average=(opening+closing)/2;
+  const i=first+k,opening=aum,hit=shock?.index===i,shockMarket=hit?opening*shock.market:0,shockFlow=hit?(opening+shockMarket)*shock.flow:0,start=opening+shockMarket+shockFlow;
+  const market=start*monthlyReturn(g,i),available=start+market,flow=monthlyFlow(g,i,available),closing=available+flow,average=(start+closing)/2;
   aum=closing;
-  return {opening,flow,market,closing,average,fee:average*g.feeBps/10000/12};
+  return {opening,flow:flow+shockFlow,market:market+shockMarket,closing,average,fee:average*g.feeBps/10000/12};
  });
 }
 const segmentYear=(g,months)=>({id:g.id,asset:g.asset,channel:g.channel,feeBps:g.feeBps,opening:months[0].opening,closing:months[11].closing,average:sum(months.map(m=>m.average))/12,flow:sum(months.map(m=>m.flow)),market:sum(months.map(m=>m.market)),fees:sum(months.map(m=>m.fee)),months});
@@ -87,18 +109,19 @@ export function revenuePlan(s){
 }
 // AuM and revenue forecast: actual AuM for closed months, then a roll-forward from the actual AuM at the cutoff using planned
 // market performance, net new money and fee rates. Without closed months it starts from planned opening AuM.
-export function revenueForecast(s){
- const n=s.cutoff;
+// `shock` comes from shockAt() and is used by market scenarios only.
+export function revenueForecast(s,shock=null){
+ const n=s.cutoff,openPerformanceFees=s.performanceFees*(shock?.performance??1);
  const segments=s.segments.map((g,k)=>{
   const closed=ACTUAL.segments[k].months.slice(0,n);
   // Actual AuM can be lower than planned, so outflows stop when a segment is empty.
-  return segmentYear(g,[...closed,...rollMonths(g,n?closed[n-1].closing:g.aumM*1e6,n,planReturn(s),(x,i,available)=>Math.max(planFlow(x),-available))]);
+  return segmentYear(g,[...closed,...rollMonths(g,n?closed[n-1].closing:g.aumM*1e6,n,planReturn(s),(x,i,available)=>Math.max(planFlow(x),-available),shock)]);
  });
  const months=Array.from({length:12},(_,i)=>{
   const at=k=>sum(segments.map(g=>g.months[i][k]));
-  return {opening:at('opening'),flow:at('flow'),market:at('market'),closing:at('closing'),average:at('average'),revenue:i<n?ACTUAL.revenue[i]:(at('fee')+(i===PERFORMANCE_FEE_MONTH?s.performanceFees:0))*(1+s.forecastRevenue/100)};
+  return {opening:at('opening'),flow:at('flow'),market:at('market'),closing:at('closing'),average:at('average'),revenue:i<n?ACTUAL.revenue[i]:(at('fee')+(i===PERFORMANCE_FEE_MONTH?openPerformanceFees:0))*(1+s.forecastRevenue/100)};
  });
- return {segments,months,cutoffAum:n?months[n-1].closing:months[0].opening,closing:months[11].closing,average:sum(months.map(m=>m.average))/12,revenue:sum(months.map(m=>m.revenue))};
+ return {segments,months,cutoffAum:n?months[n-1].closing:months[0].opening,closing:months[11].closing,average:sum(months.map(m=>m.average))/12,revenue:sum(months.map(m=>m.revenue)),performanceFees:n>PERFORMANCE_FEE_MONTH?ACTUAL.revenue[PERFORMANCE_FEE_MONTH]-sum(ACTUAL.segments.map(g=>g.months[PERFORMANCE_FEE_MONTH].fee)):openPerformanceFees*(1+s.forecastRevenue/100)};
 }
 // Splits personnel cost into its parts. Working back from the total keeps the parts equal to it under every method.
 function splitPersonnel(cost,rise,load){
@@ -160,7 +183,8 @@ function rollUp(teams){
 }
 export function actuals(){
  // Actual payroll also gets a 3% pay rise in April and runs about 1% above plan all year.
- const s=defaults();s.payRise=3;s.payRiseMonth=4;
+ // The planned hires are not in the actuals: in this fictional year they were never made.
+ const s=defaults();s.payRise=3;s.payRiseMonth=4;s.teams.forEach(d=>d.hires=0);
  const factors={personnel:1.04/1.03,external:1.08,vendor:1.10,it:1.05,project:1.12,other:1.06};
  const wobble=[1.02,.99,1.01,1.025,1.035,1.01,.98,1.01,1.03,1.01,1.02,1.025];
  const teams=s.teams.map(d=>{const p=teamPlan(s,d);const monthly=Object.fromEntries(CATS.map(k=>[k,p.monthly[k].map((v,i)=>v*factors[k]*(k==='personnel'?1:wobble[i]))]));return {id:d.id,monthly};});
@@ -263,11 +287,48 @@ export function performanceReport(s,r=calculate(s)){
  const drivers=revenueDrivers(s,r),costDrivers=departments.flatMap(d=>d.types.map(t=>({id:d.id+'.'+t.id,name:t.name+' in '+d.name,value:t.forecast-t.budget})));
  return {lines:[revenue,...types(r.total),costs,profit],departments,costs,kpis,revenueDrivers:drivers,costDrivers,profitGap:profit.forecast-profit.budget,headline:explainGap(s,r,drivers,costDrivers)};
 }
+// Turns a scenario into the shock for rollMonths(). It can only hit an open month: a start month that is already closed moves to the
+// first open month, and with 12 closed months there is no shock (null). The flow is spread over segments in proportion to their AuM
+// after the market move, so every segment changes by the same fraction. Outflows stop at zero AuM.
+function shockAt(s,base,{market,flowM,month}){
+ if(s.cutoff===12)return null;
+ const index=Math.max(month-1,s.cutoff),aum=base.months[index].opening*(1+market/100),flow=aum?Math.max(flowM*1e6,-aum)/aum:0;
+ return {index,market:market/100,performance:performanceFeeFactor(market),flow,flowAmount:flow*aum};
+}
+// Savings from management actions, in EUR of full-year forecast cost. `month` is the scenario's first month (1-12), or null when the
+// year is closed and nothing can be saved.
+// Hiring freeze: hires planned from that month on are not made, which also saves their per-FTE costs in the driver-based plan.
+// Bonus cut: the pool is a share of the full-year personnel forecast, already inside it. It is paid after year-end, so the whole
+// pool can still be cut. The freeze comes first, so the bonus of a hire that is not made is not saved twice.
+function managementSavings(s,r,month,{bonusShare,bonusCut,freezeHires}){
+ if(month===null)return {openHires:0,bonusPool:0,hiring:0,bonus:0,total:0};
+ const open=d=>d.hires>0&&d.hireMonth>=month&&!['topdown','incremental'].includes(r.method)&&!(r.method==='zero'&&!d.approved.personnel);
+ const openHires=sum(s.teams.filter(open).map(d=>d.hires)),freeze=freezeHires&&openHires>0;
+ const after=freeze?calculate({...s,teams:s.teams.map(d=>open(d)?{...d,hires:0}:d)},r.method):r;
+ const hiring=r.forecastCost-after.forecastCost,bonusPool=after.total.byType.pc.forecast*bonusShare/100,bonus=bonusPool*bonusCut/100;
+ return {openHires,bonusPool,hiring,bonus,total:hiring+bonus};
+}
+// One market scenario against the base forecast. Revenue follows AuM; before management actions, operating costs are the base forecast
+// costs, unchanged. `change` = scenario - base; for the two ratios it is in percentage points. `after` is the scenario after management
+// actions, and `offset` the share of the profit hit they win back in % (null when profit does not fall).
+export function marketScenario(s,scenario=s.shock,r=calculate(s),actions=s.actions){
+ const shock=shockAt(s,r.aumForecast,scenario),forecast=shock?revenueForecast(s,shock):r.aumForecast,month=shock?shock.index+1:null;
+ const result=(f,costs)=>{const revenue=f.revenue,profit=revenue-costs;return {closingAum:f.closing,averageAum:f.average,revenue,performanceFees:f.performanceFees,costs,profit,margin:pct(profit,revenue),costIncome:pct(costs,revenue)};};
+ const base=result(r.aumForecast,r.forecastCost),before=result(forecast,r.forecastCost),savings=managementSavings(s,r,month,actions);
+ const change=Object.fromEntries(Object.keys(base).map(k=>[k,base[k]===null||before[k]===null?null:before[k]-base[k]]));
+ return {month,flow:shock?shock.flowAmount:0,base,scenario:before,change,savings,after:result(forecast,r.forecastCost-savings.total),offset:change.profit<=-.5?savings.total/-change.profit*100:null,months:forecast.months};
+}
+// The preset with the same market move and flows, or undefined for a custom scenario.
+export const matchScenario=shock=>MARKET_SCENARIOS.find(x=>x.market===shock.market&&x.flowM===shock.flowM);
 export function validate(s){
  const errors=[];
  for(const [key,min,max] of [['performanceFees',0,1e9],['costCap',0,1e9],['units',0,100000],['load',0,100],['payRise',-50,100],['days',0,260],['vendorUnit',0,1e7],['projectUnit',0,1e8],['seat',0,100000],['itSeat',0,100000],['forecastRevenue',-100,500]])if(!Number.isFinite(s[key])||s[key]<min||s[key]>max)errors.push(key);
  if(!Number.isInteger(s.cutoff)||s.cutoff<0||s.cutoff>12)errors.push('cutoff');
  if(!Number.isInteger(s.payRiseMonth)||s.payRiseMonth<1||s.payRiseMonth>12)errors.push('payRiseMonth');
+ for(const [k,max] of Object.entries(SHOCK_LIMITS))if(!Number.isFinite(s.shock?.[k])||Math.abs(s.shock[k])>max)errors.push('shock.'+k);
+ for(const [k,max] of Object.entries(ACTION_LIMITS))if(!Number.isFinite(s.actions?.[k])||s.actions[k]<0||s.actions[k]>max)errors.push('actions.'+k);
+ if(typeof s.actions?.freezeHires!=='boolean')errors.push('actions.freezeHires');
+ if(!Number.isInteger(s.shock?.month)||s.shock.month<1||s.shock.month>12)errors.push('shock.month');
  for(const d of DEPTS)if(!Number.isFinite(s.forecastAdjust?.[d.id])||s.forecastAdjust[d.id]<-100||s.forecastAdjust[d.id]>500)errors.push('forecastAdjust.'+d.id);
  if(!METHODS.some(x=>x.id===s.method))errors.push('method');
  if(!Array.isArray(s.teams)||s.teams.length!==TEAMS.length||s.teams.some((d,i)=>d?.id!==TEAMS[i].id))return ['teams'];
