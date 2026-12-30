@@ -1,6 +1,8 @@
 # AuM Planning Studio
 
-**[Open the live app](https://asia-khatun.github.io/aum-fpa-scenario-studio/)**
+<a href="https://asia-khatun.github.io/AuM-FPA-Planning-Studio/"><img src="https://img.shields.io/badge/Open%20the%20live%20app-%E2%86%92-175e59?style=for-the-badge&labelColor=175e59" alt="Open the live app" height="48"></a>
+
+by [Asia Khatun](https://github.com/Asia-Khatun)
 
 An interactive planning tool for an asset manager. It links assets under management (AuM) to revenue, costs, profit, forecast and market scenarios.
 
@@ -140,3 +142,7 @@ Plain HTML, CSS and JavaScript with no dependencies. `dist/` is the source.
 | `.github/workflows/pages.yml` | Runs the tests and publishes `dist/` to GitHub Pages |
 
 Inputs and saved scenarios stay in your own browser. Nothing is sent to a server.
+
+---
+
+© 2026 Asia Khatun. All rights reserved. Shown for portfolio purposes only.

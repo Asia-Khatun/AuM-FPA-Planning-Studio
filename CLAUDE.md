@@ -10,7 +10,7 @@ Turn this generic FP&A budgeting app into a planning tool for a **fictional asse
 4. **Budget vs actual, and forecast**
 5. **Market scenarios**
 
-Status: all five steps are done, and the app is named **AuM Planning Studio** (step 6: README, public repo `aum-fpa-scenario-studio` and GitHub Pages). The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. The pay rise has an effective month, and the forecast uses a cost run rate per department and actual AuM. Market scenarios shock forecast AuM and leave costs unchanged; optional management actions then lower costs.
+Status: all five steps are done, and the app is named **AuM Planning Studio** (step 6: README, public repo `Asia-Khatun/AuM-FPA-Planning-Studio`, live at https://asia-khatun.github.io/AuM-FPA-Planning-Studio/). The company is the fictional **Tarnwick Asset Management**, revenue comes from AuM and fees, and costs are split into PC/NPC and Run/Change across asset-manager departments. The pay rise has an effective month, and the forecast uses a cost run rate per department and actual AuM. Market scenarios shock forecast AuM and leave costs unchanged; optional management actions then lower costs.
 
 ## Rules
 
@@ -105,5 +105,4 @@ Base plan, for reference (bottom-up, actuals through June): opening AuM €2.40b
 - `ACTUAL` is built from `defaults()`, `TEAMS` and `SEGMENTS`, so editing the sample data also changes the actuals.
 - `validate()` requires the seven teams and the eight segments in order.
 - State is stored in browser `localStorage` under `fpa-studio-v5`. If the state shape changes, either fill the new field in `upgrade()` (`model.js`), which keeps saved plans, or change that key, which drops them.
-- `SOURCE_MANIFEST.json` holds checksums of the original `dist/` files; they stop matching after the first edit.
 - The methodology notes in `index.html` and the README describe the formulas. Update them when the logic changes.
